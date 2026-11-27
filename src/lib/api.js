@@ -2,7 +2,9 @@
 let token = localStorage.getItem('moa.token') || '';
 export const getToken = () => token;
 export function setToken(value){token=value||'';if(token)localStorage.setItem('moa.token',token);else localStorage.removeItem('moa.token')}
-export function confirmAction(message){return new Promise(resolve=>window.dispatchEvent(new CustomEvent('moa-confirm',{detail:{message,resolve}})))}
+// Asks before a change that is hard to undo. `label` names the action on the
+// confirm button ('삭제'); `danger` draws it as destructive.
+export function confirmAction(message,{label,danger=false}={}){return new Promise(resolve=>window.dispatchEvent(new CustomEvent('moa-confirm',{detail:{message,label,danger,resolve}})))}
 export async function api(path, {method='GET', body, binary=false}={}) {
   const form = body instanceof FormData;
   const response = await fetch('/api'+path, {method, headers:{...(token?{Authorization:`Bearer ${token}`} : {}),...(!form && body ? {'Content-Type':'application/json'} : {})},body:body ? (form?body:JSON.stringify(body)):undefined});

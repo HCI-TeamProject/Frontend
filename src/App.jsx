@@ -1,6 +1,6 @@
 // App shell: data loading, sidebar, top bar, and which screen or modal is open.
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Plus, NotebookPen, LayoutDashboard, BookOpen, ChartNoAxesCombined, Users, LoaderCircle } from 'lucide-react';
+import { ChevronLeft, Plus, NotebookPen, LayoutDashboard, BookOpen, ChartNoAxesCombined, Users } from 'lucide-react';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,9 @@ import { AppSidebar } from './components/AppSidebar.jsx';
 import { MobileMenu, ScreenSwitcher } from './components/MobileNav.jsx';
 import { today } from './lib/constants.js';
 import { confirmAction, api, getToken, setToken } from './lib/api.js';
-import { Empty, ConfirmDialog, Toast } from './components/common.jsx';
+import { toast } from 'sonner';
+import { Toaster } from '@/components/ui/sonner';
+import { Empty, Loading, ConfirmDialog } from './components/common.jsx';
 import { Auth } from './screens/Auth.jsx';
 import { Dashboard } from './screens/Dashboard.jsx';
 import { Records } from './screens/Records.jsx';
@@ -27,14 +29,19 @@ const RECORD_HASH=/^#\/records\/(\d+)$/;
 const recordIdFromHash=()=>window.location.hash.match(RECORD_HASH)?.[1]||'';
 function clearRecordHash(){if(RECORD_HASH.test(window.location.hash))window.history.pushState(null,'',window.location.pathname+window.location.search)}
 
+// One toast region for the whole app, above the phone's floating menu button.
+const toaster=<Toaster position="bottom-center" closeButton mobileOffset={{bottom:'5.5rem'}} containerAriaLabel="알림" toastOptions={{duration:6000,closeButtonAriaLabel:'알림 닫기'}}/>;
+
 export function App(){
   const [signed,setSigned]=useState(()=>!!getToken()),[user,setUser]=useState(null),[teams,setTeams]=useState([]),[teamId,setTeamId]=useState(localStorage.getItem('moa.team')||''),[team,setTeam]=useState(null),[records,setRecords]=useState([]),[stats,setStats]=useState(null),[timeline,setTimeline]=useState(null);
-  const [view,setView]=useState('overview'),[modal,setModal]=useState(null),[detail,setDetail]=useState(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[loadError,setLoadError]=useState(''),[toast,setToast]=useState(null),[unit,setUnit]=useState('WEEK'),[exclude,setExclude]=useState(false);
+  const [view,setView]=useState('overview'),[modal,setModal]=useState(null),[detail,setDetail]=useState(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[loadError,setLoadError]=useState(''),[unit,setUnit]=useState('WEEK'),[exclude,setExclude]=useState(false);
   const [filters,setFilters]=useState({q:'',type:'',status:'',person:'',period:'',sort:'DESC'});
-  const requestId=useRef(0),toastTimer=useRef(null),lastView=useRef('records'),openedFromLink=useRef(false);
+  const requestId=useRef(0),lastView=useRef('records'),openedFromLink=useRef(false);
   const [confirmation,setConfirmation]=useState(null);
   useEffect(()=>{const handler=e=>setConfirmation(e.detail);window.addEventListener('moa-confirm',handler);return()=>window.removeEventListener('moa-confirm',handler)},[]);
-  const notify=(message,error=false)=>{setToast({message,error});clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(null),6000)};
+  // The message is the toast's id, so the same notice arriving several times (every
+  // request failing at once, say) shows as one toast rather than a stack.
+  const notify=(message,error=false)=>{toast[error?'error':'success'](message,{id:message})};
   function logout(){setToken('');localStorage.removeItem('moa.team');setSigned(false);setUser(null);setTeams([]);setTeam(null);setTeamId('');setModal(null);setDetail(null)}
   useEffect(()=>{const expired=()=>{logout();notify('로그인이 만료됐어요. 다시 로그인해주세요.',true)};window.addEventListener('moa-expired',expired);return()=>window.removeEventListener('moa-expired',expired)},[]);
   async function loadTeams(preferred){const [u,ts]=await Promise.all([api('/users/me'),api('/teams')]);setUser(u);setTeams(ts);setTeamId(current=>{const wanted=preferred||current;return String(ts.find(t=>String(t.teamId)===String(wanted))?.teamId||ts[0]?.teamId||'')});return ts}
@@ -58,11 +65,11 @@ export function App(){
   function navigate(v){clearRecordHash();setView(v);setFilters({q:'',type:'',status:'',person:'',period:'',sort:'DESC'})}
   // Records waiting for review or with open comments: the only count the sidebar shows.
   const reviewCount=records.filter(r=>r.status==='NEEDS_REVIEW'||r.openCommentCount>0).length;
-  const headings={overview:['대시보드',''],records:['기여 기록','작은 기여도, 선명한 기록으로.'],timeline:['활동 흐름','우리의 과정이 쌓이는 모습.'],members:['팀 관리','함께하는 사람들.'],account:['계정 설정','']};
+  const headings={overview:['대시보드',''],records:['기여 기록',''],timeline:['활동 흐름',''],members:['팀 관리',''],account:['계정 설정','']};
   const menu=[['overview',LayoutDashboard,'대시보드'],['records',BookOpen,'기여 기록'],['timeline',ChartNoAxesCombined,'활동 흐름'],['members',Users,'팀 관리']];
   const backTo=menu.find(m=>m[0]===lastView.current)||menu[1];
   function selectTeam(v){clearRecordHash();setTeamId(v);setView('overview');setDetail(null);setModal(null)}
-  if(!signed)return <><Auth onLogin={()=>{setSigned(true);setLoadError('')}} notify={notify}/>{toast&&<Toast toast={toast} onClose={()=>setToast(null)}/>}</>;
+  if(!signed)return <><Auth onLogin={()=>{setSigned(true);setLoadError('')}} notify={notify}/>{toaster}</>;
   return <SidebarProvider>
     <AppSidebar menu={menu} view={view==='record'?lastView.current:view} onNavigate={navigate} reviewCount={reviewCount} user={user} onLogout={logout}/>
     <SidebarInset>
@@ -107,22 +114,22 @@ export function App(){
         </div>}
       {view==='account'?<AccountSettings user={user} teams={teams} notify={notify}
         onUserChange={u=>{setUser(u);if(teamId)refresh().catch(()=>{})}}
-        onWithdrawn={()=>{logout();notify('탈퇴했어요. 그동안 함께해 주셔서 고마워요.')}}
+        onWithdrawn={()=>{logout();notify('탈퇴했어요.')}}
         onOpenTeam={id=>{setTeamId(id);setView('members')}}/>:
-      loading&&!team?<div className="loading"><LoaderCircle className="spin"/>팀의 기록을 모으고 있어요…</div>:loadError&&!team?<Empty title="기록을 불러오지 못했어요" text={loadError} action={<Button onClick={()=>run(async()=>{await loadTeams();await refresh()})}>다시 불러오기</Button>}/>:!team?<Empty title="함께 기록할 팀을 만들어볼까요?" text="팀을 만들거나, 팀원이 보내준 초대 코드로 참여하세요." action={<Button onClick={()=>setModal('team')}><Plus/>첫 팀 시작하기</Button>}/>:<>
-      {view==='record'&&(detail?<RecordDetail detail={detail} busy={busy} editable={editable} removable={removable} onEdit={()=>setModal('record')} onDelete={async()=>{if(await confirmAction('이 기여 기록과 연결된 의견을 삭제할까요? 이 작업은 되돌릴 수 없어요.'))run(async()=>{await api(prefix+`/${detail.contributionId}`,{method:'DELETE'});await refresh();navigate(lastView.current)},'기록을 삭제했어요.')}} onComment={(body)=>changeDetail('/comments','POST',body,'보완 의견을 남겼어요.')} onResolve={(id,note)=>changeDetail(`/comments/${id}/resolve`,'PATCH',{resolutionNote:note},'보완 의견을 해결했어요.')} onRemoveEvidence={async id=>{if(await confirmAction('이 기록에서 근거 자료 연결을 삭제할까요?'))changeDetail(`/evidences/${id}`,'DELETE',null,'근거 연결을 삭제했어요.')}} onAddEvidence={async(body,file)=>run(async()=>{let evidence=body;if(file){const form=new FormData();form.append('file',file);evidence=await api(`/teams/${teamId}/files`,{method:'POST',body:form})}setDetail(await api(prefix+`/${detail.contributionId}/evidences`,{method:'POST',body:evidence}));await refresh()},'근거 자료를 추가했어요.')} onDownload={e=>run(async()=>{const blob=await api(e.url.replace(/^\/api/,''),{binary:true});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=e.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)})}/>:<div className="loading"><LoaderCircle className="spin"/>기록을 불러오고 있어요…</div>)}
+      loading&&!team?<Loading>기록을 불러오고 있어요…</Loading>:loadError&&!team?<Empty title="기록을 불러오지 못했어요" text={loadError} action={<Button onClick={()=>run(async()=>{await loadTeams();await refresh()})}>다시 불러오기</Button>}/>:!team?<Empty title="아직 팀이 없어요" text="팀을 만들거나, 팀원이 보내준 초대 코드로 참여하세요." action={<Button onClick={()=>setModal('team')}><Plus/>첫 팀 시작하기</Button>}/>:<>
+      {view==='record'&&(detail?<RecordDetail detail={detail} userId={user?.id} busy={busy} editable={editable} removable={removable} onEdit={()=>setModal('record')} onDelete={async()=>{if(await confirmAction('이 기여 기록과 연결된 의견을 삭제할까요? 이 작업은 되돌릴 수 없어요.',{label:'삭제',danger:true}))run(async()=>{await api(prefix+`/${detail.contributionId}`,{method:'DELETE'});await refresh();navigate(lastView.current)},'기록을 삭제했어요.')}} onComment={(body)=>changeDetail('/comments','POST',body,'보완 의견을 남겼어요.')} onResolve={(id,note)=>changeDetail(`/comments/${id}/resolve`,'PATCH',{resolutionNote:note},'보완 의견을 해결했어요.')} onRemoveEvidence={async id=>{if(await confirmAction('이 기록에서 근거 자료 연결을 삭제할까요?',{label:'삭제',danger:true}))changeDetail(`/evidences/${id}`,'DELETE',null,'근거 연결을 삭제했어요.')}} onAddEvidence={async(body,file)=>run(async()=>{let evidence=body;if(file){const form=new FormData();form.append('file',file);evidence=await api(`/teams/${teamId}/files`,{method:'POST',body:form})}setDetail(await api(prefix+`/${detail.contributionId}/evidences`,{method:'POST',body:evidence}));await refresh()},'근거 자료를 추가했어요.')} onDownload={e=>run(async()=>{const blob=await api(e.url.replace(/^\/api/,''),{binary:true});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=e.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)})}/>:<Loading>기록을 불러오고 있어요…</Loading>)}
       {view==='overview'&&<Dashboard team={team} user={user} records={records} navigate={navigate} setFilters={setFilters} openRecord={openRecord}/>}
       {view==='records'&&<Records team={team} stats={stats} records={records} filters={filters} setFilters={setFilters} openRecord={openRecord}/>}
-      {view==='timeline'&&<Timeline timeline={timeline} stats={stats} unit={unit} setUnit={setUnit} exclude={exclude} setExclude={setExclude} openRecord={openRecord}/>}
+      {view==='timeline'&&<Timeline userId={user?.id} timeline={timeline} stats={stats} unit={unit} setUnit={setUnit} exclude={exclude} setExclude={setExclude} openRecord={openRecord}/>}
       {view==='members'&&<Members team={team} user={user} leader={leader} busy={busy} run={run} notify={notify} refresh={refresh} loadTeams={loadTeams} openTeamEdit={()=>setModal('editTeam')}/>}
       </>}
       </div>
     </SidebarInset>
     {!modal&&<MobileMenu user={user} onOpenSettings={()=>navigate('account')} onLogout={logout}
       teams={teams} teamId={teamId} onSelectTeam={selectTeam} onNewTeam={()=>setModal('team')}/>}
-    {modal==='team'&&<TeamModal busy={busy} onClose={()=>setModal(null)} onSubmit={async(body,join)=>{if(await run(async()=>{const t=await api(join?'/teams/join':'/teams',{method:'POST',body});await loadTeams(t.teamId);setView('overview')},join?'팀에 참여했어요. 반가워요!':'새 팀을 만들었어요.'))setModal(null)}}/>}
-    {modal==='editTeam'&&<TeamModal existing={team} busy={busy} onClose={()=>setModal(null)} onSubmit={async body=>{if(await run(async()=>{await api(`/teams/${teamId}`,{method:'PUT',body});await refresh();await loadTeams()},'팀 정보를 저장했어요.'))setModal(null)}}/>}
-    {(modal==='record'||modal==='new')&&<RecordEditor team={team} current={modal==='record'?detail:null} user={user} busy={busy} onClose={()=>setModal(null)} onSave={async(values,files)=>{if(await run(async()=>{const evidences=[...(values.evidences||[])];for(const file of files){const form=new FormData();form.append('file',file);evidences.push(await api(`/teams/${teamId}/files`,{method:'POST',body:form}))}if(modal==='record'){setDetail(await api(prefix+`/${detail.contributionId}`,{method:'PUT',body:{...values,evidences}}))}else await api(prefix,{method:'POST',body:{...values,evidences}});await refresh()},modal==='record'?'기록을 수정했어요.':'새로운 기여를 기록했어요.'))setModal(null)}}/>}
-    {confirmation&&<ConfirmDialog message={confirmation.message} onAnswer={answer=>{confirmation.resolve(answer);setConfirmation(null)}}/>}{toast&&<Toast toast={toast} onClose={()=>setToast(null)}/>} {busy&&<div className="busy-line" aria-label="처리 중"/>}
+    {modal==='team'&&<TeamModal busy={busy} onClose={()=>setModal(null)} onSubmit={(body,join)=>run(async()=>{const t=await api(join?'/teams/join':'/teams',{method:'POST',body});await loadTeams(t.teamId);setView('overview')},join?'팀에 참여했어요.':'새 팀을 만들었어요.')}/>}
+    {modal==='editTeam'&&<TeamModal existing={team} busy={busy} onClose={()=>setModal(null)} onSubmit={body=>run(async()=>{await api(`/teams/${teamId}`,{method:'PUT',body});await refresh();await loadTeams()},'팀 정보를 저장했어요.')}/>}
+    {(modal==='record'||modal==='new')&&<RecordEditor team={team} current={modal==='record'?detail:null} user={user} busy={busy} onClose={()=>setModal(null)} onSave={(values,files)=>run(async()=>{const evidences=[...(values.evidences||[])];for(const file of files){const form=new FormData();form.append('file',file);evidences.push(await api(`/teams/${teamId}/files`,{method:'POST',body:form}))}if(modal==='record'){setDetail(await api(prefix+`/${detail.contributionId}`,{method:'PUT',body:{...values,evidences}}))}else await api(prefix,{method:'POST',body:{...values,evidences}});await refresh()},modal==='record'?'기록을 수정했어요.':'새로운 기여를 기록했어요.')}/>}
+    {confirmation&&<ConfirmDialog message={confirmation.message} label={confirmation.label} danger={confirmation.danger} onAnswer={answer=>{confirmation.resolve(answer);setConfirmation(null)}}/>}{toaster} {busy&&<div className="bg-primary fixed inset-x-0 top-0 z-[200] h-0.5 animate-pulse" role="progressbar" aria-label="처리 중"/>}
   </SidebarProvider>
 }

@@ -7,3 +7,6 @@ afterEach(() => {
   localStorage.clear();
 });
 
+
+// jsdom has no ResizeObserver, which Radix uses to measure its controls.
+globalThis.ResizeObserver ||= class { observe() {} unobserve() {} disconnect() {} };

@@ -1,6 +1,10 @@
 // Contribution archive: search, filters and the full record list.
 import React from 'react';
-import { Search, X } from 'lucide-react';
+import { Search, X, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import { TYPES, STATES } from '../lib/constants.js';
 import { Empty, RecordRow } from '../components/common.jsx';
 
@@ -11,6 +15,26 @@ export const CATEGORY_FILTERS = {'@PROCESS':'과정 전체','@OUTPUT':'결과 �
 export const ATTENTION = 'ATTENTION';
 const categoryOf = r => TYPES[r.type]?.[2] || r.category;
 export const needsAttention = r => r.status==='NEEDS_REVIEW' || r.openCommentCount>0;
+
+const ALL='__all';
+const PERIODS=[['7D','최근 7일'],['30D','최근 30일'],['MONTH','이번 달']];
+const SORTS={DESC:'작업일 최신순',ASC:'작업일 과거순'};
+
+// One filter menu. While it narrows the list it turns green, so the applied
+// filters can be read at a glance without opening anything.
+function Filter({label,all,value,options,onChange}){
+  const current=options.find(([k])=>k===value)?.[1];
+  return <Select value={value||ALL} onValueChange={onChange}>
+    <SelectTrigger size="sm" aria-label={label} className={cn('bg-card shrink-0',value&&'border-primary/40 bg-primary-soft text-primary [&_svg]:text-primary! font-medium')}>
+      <SelectValue>{current||all}</SelectValue>
+    </SelectTrigger>
+    <SelectContent>
+      <SelectItem value={ALL}>{all}</SelectItem>
+      <SelectSeparator/>
+      {options.map(([k,v])=><SelectItem key={k} value={k}>{v}</SelectItem>)}
+    </SelectContent>
+  </Select>;
+}
 
 export function Records({team,stats,records,filters,setFilters,openRecord}){
   function withinPeriod(workDate, period) {
@@ -40,5 +64,40 @@ export function Records({team,stats,records,filters,setFilters,openRecord}){
     const dateB=b.workDate||'';
     return filters.sort==='ASC'?dateA.localeCompare(dateB):dateB.localeCompare(dateA);
   });
-  return <><div className="filterbar"><div className="search-input"><Search size={18}/><input aria-label="기록 검색" placeholder="제목, 내용, 참여자, 역할로 검색" value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>{filters.q&&<button className="search-clear-btn" onClick={()=>setFilters({...filters,q:''})} aria-label="검색어 지우기"><X size={15}/></button>}</div><select aria-label="유형 필터" value={filters.type} onChange={e=>setFilters({...filters,type:e.target.value})}><option value="">모든 유형</option>{Object.entries(CATEGORY_FILTERS).map(([k,v])=><option key={k} value={k}>{v}</option>)}{Object.entries(TYPES).map(([k,v])=><option key={k} value={k}>{v[0]}</option>)}</select><select aria-label="상태 필터" value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="">모든 상태</option><option value={ATTENTION}>확인 필요 (검토·의견)</option>{Object.entries(STATES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><select aria-label="참여자 필터" value={filters.person} onChange={e=>setFilters({...filters,person:e.target.value})}><option value="">모든 참여자</option>{(stats?.members||team.members).map(m=><option key={m.userId} value={m.userId}>{m.name}</option>)}</select><select aria-label="기간 필터" value={filters.period} onChange={e=>setFilters({...filters,period:e.target.value})}><option value="">모든 기간</option><option value="7D">최근 7일</option><option value="30D">최근 30일</option><option value="MONTH">이번 달</option></select><select aria-label="정렬 필터" value={filters.sort} onChange={e=>setFilters({...filters,sort:e.target.value})}><option value="DESC">작업일 최신순</option><option value="ASC">작업일 과거순</option></select>{Object.entries(filters).some(([k,v])=>k!=='sort'&&Boolean(v))&&<button className="text-button" onClick={()=>setFilters({q:'',type:'',status:'',person:'',period:'',sort:'DESC'})}>초기화</button>}</div><section className="panel"><div className="section-heading"><h2>기록 모아보기 <span className="count">{filtered.length}{filtered.length!==records.length&&` / 전체 ${records.length}`}</span></h2><span className="muted small-text">{filters.sort==='ASC'?'작업일 과거순':'작업일 최신순'}</span></div>{filtered.length?filtered.map(r=><RecordRow key={r.contributionId} record={r} onClick={()=>openRecord(r.contributionId)} expanded/>):<Empty title={records.length?'조건에 맞는 기록이 없어요':'첫 기여를 남겨보세요'} text={records.length?'검색어나 필터를 바꿔보세요.':'자료를 찾아본 일, 회의에서 나눈 생각부터 시작해도 좋아요.'} action={records.length>0&&Object.entries(filters).some(([k,v])=>k!=='sort'&&Boolean(v))?<button className="button outline" onClick={()=>setFilters({q:'',type:'',status:'',person:'',period:'',sort:'DESC'})}>필터 초기화</button>:undefined}/>}</section></>
+  const reset=()=>setFilters({q:'',type:'',status:'',person:'',period:'',sort:'DESC'});
+  const set=(key,value)=>setFilters({...filters,[key]:value===ALL?'':value});
+  const people=stats?.members||team.members;
+  const typeOptions=[...Object.entries(CATEGORY_FILTERS),...Object.entries(TYPES).map(([k,v])=>[k,v[0]])];
+  const statusOptions=[[ATTENTION,'확인 필요 (검토·의견)'],...Object.entries(STATES)];
+  const personOptions=people.map(m=>[String(m.userId),m.name]);
+  const applied=['q','type','status','person','period'].filter(k=>filters[k]).length;
+  return <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
+      <div className="relative">
+        <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden="true"/>
+        <Input aria-label="기록 검색" placeholder="제목, 내용, 참여자, 역할로 검색" className="bg-card h-10 px-9" value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>
+        {filters.q&&<Button variant="ghost" size="icon-sm" className="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2" onClick={()=>setFilters({...filters,q:''})} aria-label="검색어 지우기"><X/></Button>}
+      </div>
+      {/* One row that scrolls sideways on phones instead of stacking five menus. */}
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+        <Filter label="유형 필터" all="모든 유형" value={filters.type} options={typeOptions} onChange={v=>set('type',v)}/>
+        <Filter label="상태 필터" all="모든 상태" value={filters.status} options={statusOptions} onChange={v=>set('status',v)}/>
+        <Filter label="참여자 필터" all="모든 참여자" value={filters.person} options={personOptions} onChange={v=>set('person',v)}/>
+        <Filter label="기간 필터" all="모든 기간" value={filters.period} options={PERIODS} onChange={v=>set('period',v)}/>
+        {applied>0&&<Button variant="ghost" size="sm" className="text-muted-foreground shrink-0" onClick={reset}><RotateCcw/>초기화</Button>}
+      </div>
+    </div>
+    <section className="bg-card overflow-hidden rounded-xl border shadow-xs">
+      <div className="flex items-center justify-between gap-3 border-b py-2 pr-2 pl-4 sm:pl-5">
+        <h2 className="text-sm font-medium">기록 <span className="tabular-nums">{filtered.length}</span>개{filtered.length!==records.length&&<span className="text-muted-foreground font-normal"> / 전체 {records.length}</span>}</h2>
+        <Select value={filters.sort} onValueChange={v=>setFilters({...filters,sort:v})}>
+          <SelectTrigger size="sm" aria-label="정렬 필터" className="text-muted-foreground border-0 shadow-none"><SelectValue>{SORTS[filters.sort]}</SelectValue></SelectTrigger>
+          <SelectContent align="end">{Object.entries(SORTS).map(([k,v])=><SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      {filtered.length
+        ?<ul className="divide-y">{filtered.map(r=><li key={r.contributionId}><RecordRow record={r} onClick={()=>openRecord(r.contributionId)} expanded/></li>)}</ul>
+        :<Empty title={records.length?'조건에 맞는 기록이 없어요':'아직 기록이 없어요'} text={records.length?'검색어나 필터를 바꿔보세요.':'자료 조사나 회의처럼 과정에서 한 일도 기록할 수 있어요.'} action={records.length>0&&applied>0?<Button variant="outline" onClick={reset}>필터 초기화</Button>:undefined}/>}
+    </section>
+  </div>
 }

@@ -9,7 +9,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Separator } from '@/components/ui/separator';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 
 // On phones this is the page's title: an h1 at heading size whose text opens
 // the screen menu.
@@ -57,16 +57,16 @@ export function MobileMenu({ user, onOpenSettings, onLogout, teams, teamId, onSe
         className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 z-20 h-11 -translate-x-1/2 gap-2 rounded-full bg-background px-5 shadow-lg transition-transform active:scale-95 sm:hidden">
         <Menu />메뉴
       </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="max-h-[85svh] gap-0 rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <SheetHeader className="sr-only">
-            <SheetTitle>계정과 팀</SheetTitle>
-            <SheetDescription>계정 설정, 로그아웃, 팀 바꾸기</SheetDescription>
-          </SheetHeader>
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerContent className="max-h-[85svh] pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <DrawerHeader className="sr-only">
+            <DrawerTitle>계정과 팀</DrawerTitle>
+            <DrawerDescription>계정 설정, 로그아웃, 팀 바꾸기</DrawerDescription>
+          </DrawerHeader>
 
           {/* Me */}
-          <section className="grid gap-3 px-4 pt-5 pb-4" aria-label="내 계정">
-            <div className="flex items-center gap-3 pr-8">
+          <section className="grid gap-3 px-4 pt-3 pb-4" aria-label="내 계정">
+            <div className="flex items-center gap-3">
               <Avatar className="size-10">
                 {user?.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="object-cover" />}
                 <AvatarFallback>{(user?.name || '?').slice(0, 1)}</AvatarFallback>
@@ -117,8 +117,8 @@ export function MobileMenu({ user, onOpenSettings, onLogout, teams, teamId, onSe
               로그아웃
             </button>
           </div>
-        </SheetContent>
-      </Sheet>
+        </DrawerContent>
+      </Drawer>
     </>
   );
 }

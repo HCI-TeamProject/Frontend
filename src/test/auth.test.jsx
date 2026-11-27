@@ -21,7 +21,7 @@ describe('Auth (인증 및 로그인/회원가입) 컴포넌트 테스트', () =
   it('기본적으로 로그인 모드로 렌더링되며 로그인에 필요한 필드를 제공해야 한다', () => {
     render(<Auth onLogin={loginMock} notify={notifyMock} />);
 
-    expect(screen.getByRole('heading', { name: '다시 만나서 반가워요' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '로그인' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('name@example.com')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('비밀번호를 입력하세요')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /로그인/i })).toBeInTheDocument();
@@ -34,7 +34,7 @@ describe('Auth (인증 및 로그인/회원가입) 컴포넌트 테스트', () =
     const switchBtn = screen.getByRole('button', { name: '회원가입' });
     fireEvent.click(switchBtn);
 
-    expect(screen.getByRole('heading', { name: '우리의 기록을 시작해요' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '회원가입' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('팀원에게 보여줄 이름')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('8자 이상 입력하세요')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /가입하고 시작하기/i })).toBeInTheDocument();

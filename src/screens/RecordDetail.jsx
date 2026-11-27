@@ -20,8 +20,8 @@ import { TYPES, STATES, SIZES, fullDateLabel, timeLabel } from '../lib/constants
 const isProcess = type => TYPES[type]?.[2] === 'PROCESS';
 const STATUS_STYLE = {
   RECORDED: 'text-muted-foreground',
-  NEEDS_REVIEW: 'border-amber-300 bg-amber-50 text-amber-800',
-  RESOLVED: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+  NEEDS_REVIEW: 'border-attention-border bg-attention-soft text-attention',
+  RESOLVED: 'text-foreground',
 };
 
 function Busy({ busy, children, ...props }) {
@@ -111,7 +111,7 @@ function CommentsSection({ d, busy, editable, onComment, onResolve }) {
     <Card className="gap-4">
       <CardHeader>
         <CardTitle>보완 의견 <span className="text-muted-foreground font-normal">{d.comments.length}</span></CardTitle>
-        <CardDescription>누락된 기여나 수정할 내용을 함께 확인해요.</CardDescription>
+        <CardDescription>누락된 기여나 수정할 내용을 남겨주세요.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {d.comments.length ? (
@@ -123,12 +123,12 @@ function CommentsSection({ d, busy, editable, onComment, onResolve }) {
                   <span className="font-medium">{c.author?.name}</span>
                   <Badge variant="outline">{c.commentType === 'MISSING' ? '누락' : '수정'}</Badge>
                   <span className="text-xs text-muted-foreground">{timeLabel(c.createdAt)}</span>
-                  {c.resolved && <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800"><Check />해결됨</Badge>}
+                  {c.resolved && <Badge variant="secondary"><Check />해결됨</Badge>}
                 </div>
                 <p className="pl-8 text-sm leading-relaxed">{c.content}</p>
                 {c.resolved ? (
                   <p className="ml-8 flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
                     <span>{c.resolvedBy?.name} · {c.resolutionNote || '보완 완료'} <span className="text-xs">{timeLabel(c.resolvedAt)}</span></span>
                   </p>
                 ) : editable && (resolveId === c.commentId ? (
@@ -164,7 +164,7 @@ function CommentsSection({ d, busy, editable, onComment, onResolve }) {
   );
 }
 
-export function RecordDetail({ detail: d, busy, editable, removable, onEdit, onDelete, onComment, onResolve, onRemoveEvidence, onAddEvidence, onDownload }) {
+export function RecordDetail({ detail: d, userId, busy, editable, removable, onEdit, onDelete, onComment, onResolve, onRemoveEvidence, onAddEvidence, onDownload }) {
   const TypeIcon = TYPES[d.type]?.[1] || FileText;
   const date = fullDateLabel(d.workDate);
   return (
@@ -173,7 +173,7 @@ export function RecordDetail({ detail: d, busy, editable, removable, onEdit, onD
         <div className="grid min-w-0 gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="gap-1.5">
-              <TypeIcon className={isProcess(d.type) ? 'text-primary' : 'text-muted-foreground'} />
+              <TypeIcon className="text-muted-foreground" />
               {TYPES[d.type]?.[0] || '기여'}
             </Badge>
             <Badge variant="outline" className={STATUS_STYLE[d.status]}>{STATES[d.status]}</Badge>
@@ -208,7 +208,7 @@ export function RecordDetail({ detail: d, busy, editable, removable, onEdit, onD
                   <div className="flex items-center gap-3">
                     <Person person={p} />
                     <div className="grid min-w-0 flex-1 leading-tight">
-                      <span className="truncate text-sm font-medium">{p.name}</span>
+                      <span className="truncate text-sm font-medium">{p.name}{p.userId === userId && <span className="text-primary ml-1.5 text-xs">나</span>}</span>
                       <span className="truncate text-xs text-muted-foreground">{p.role || '역할 미기재'}</span>
                     </div>
                     <span className="text-sm tabular-nums">{p.share}%</span>
@@ -227,7 +227,7 @@ export function RecordDetail({ detail: d, busy, editable, removable, onEdit, onD
                 <Fact label="작성">{d.createdBy?.name || '알 수 없음'}</Fact>
                 <Fact label="작업한 날">{date}</Fact>
                 <Fact label="종류">{TYPES[d.type]?.[0]} · {isProcess(d.type) ? '과정' : '결과'}</Fact>
-                <Fact label="작업 규모">{SIZES[d.size] || d.size}</Fact>
+                <Fact label="작업 규모">{SIZES[d.size]?.split(' · ')[0] || d.size}</Fact>
                 <Fact label="근거 자료">{d.evidences?.length || 0}개</Fact>
               </dl>
               <p className="mt-4 text-xs text-muted-foreground">기록을 수정할 수 있는 사람: 작성자 · 참여자 · 팀장</p>

@@ -38,7 +38,7 @@ function StatStrip({ items }) {
             <span className="block text-sm font-medium">{label}</span>
             <span className="block truncate text-xs text-muted-foreground">{meta}</span>
           </span>
-          <span className={`text-2xl font-semibold tabular-nums ${alert ? 'text-amber-600' : ''}`}>{value}</span>
+          <span className={`text-2xl font-semibold tabular-nums ${alert ? 'text-attention' : ''}`}>{value}</span>
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5" />
         </button>
       ))}
@@ -155,6 +155,8 @@ function ContributionGrid({ records, extraWeeks = 0 }) {
 }
 
 // How many records each member took part in, split into process and result.
+// Every row uses the same two greens so the process/result split reads clearly;
+// my row is marked by the green "나" label, not by a different bar colour.
 // Members with no records still show, so a quiet teammate is visible too.
 function MemberContributions({ members, records, userId, onOpen, onInvite }) {
   const rows = members.map(m => {
@@ -172,7 +174,7 @@ function MemberContributions({ members, records, userId, onOpen, onInvite }) {
     <Card className="shadow-xs">
       <CardHeader>
         <CardTitle>팀원별 기여</CardTitle>
-        <CardDescription className={idle ? 'text-amber-600' : ''}>{balance}</CardDescription>
+        <CardDescription className={idle ? 'text-attention' : ''}>{balance}</CardDescription>
         {/* The colour key sits apart from the caption, top right like a chart legend. */}
         <CardAction className="flex items-center gap-3 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-primary" />과정</span>
@@ -200,7 +202,8 @@ function MemberContributions({ members, records, userId, onOpen, onInvite }) {
                 <span className="truncate">{m.name}</span>
                 {(m.role === 'LEADER' || m.userId === userId) && (
                   <span className="text-muted-foreground shrink-0 text-xs">
-                    {[m.role === 'LEADER' && '팀장', m.userId === userId && '나'].filter(Boolean).join(' · ')}
+                    {m.role === 'LEADER' && '팀장'}{m.role === 'LEADER' && m.userId === userId && ' · '}
+                    {m.userId === userId && <span className="text-primary font-medium">나</span>}
                   </span>
                 )}
               </span>
@@ -242,13 +245,12 @@ function People({ list }) {
   );
 }
 
-// The type's icon and name. The icon colour says process or result with the
-// same greens as the member card: full green for process, light for result.
+// The type's icon and name, in grey: a list of records is not a place for accents.
 function TypeLabel({ record: r }) {
   const [name, Icon] = TYPES[r.type] || ['기타', null];
   return (
     <span className="text-muted-foreground inline-flex items-center gap-1.5 text-sm">
-      {Icon && <Icon aria-hidden="true" className={`size-4 shrink-0 ${isProcess(r) ? 'text-primary' : 'text-primary/45'}`} strokeWidth={1.75} />}
+      {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />}
       {name}
     </span>
   );
@@ -256,8 +258,17 @@ function TypeLabel({ record: r }) {
 
 // Same frame as the cards above (rounded-xl, border, light shadow); the header
 // is small grey text with no band. The title column takes all spare width, so
-// the other columns sit at their content width with equal gaps between them. On phones each row becomes two lines, the
-// title in full and "type · date" under it, instead of squeezing columns.
+// the other columns sit at their content width with equal gaps between them.
+// On phones each row is two lines: the title, then type · date · evidence under
+// it, with who took part on the right. Very narrow screens drop the people
+// (under 360px) and then the evidence count (under 340px).
+// Who took part: shown on phones from 360px, hidden on small tablets where the
+// type, evidence and date columns appear, and back from md.
+const PEOPLE_COL = 'hidden min-[360px]:table-cell sm:hidden md:table-cell';
+function TypeIcon({ type }) {
+  const Icon = TYPES[type]?.[1];
+  return Icon ? <Icon aria-hidden="true" className="size-3 shrink-0" strokeWidth={1.75} /> : null;
+}
 function RecordsTable({ rows, onOpen }) {
   if (!rows.length) return <p className="text-muted-foreground rounded-xl border bg-card p-8 text-center text-sm shadow-xs">아직 기록이 없어요.</p>;
   const head = 'h-9 text-xs font-normal text-muted-foreground';
@@ -268,7 +279,7 @@ function RecordsTable({ rows, onOpen }) {
           <TableRow className="hover:bg-transparent">
             <TableHead className={`${head} w-full`}>기록</TableHead>
             <TableHead className={`${head} hidden sm:table-cell`}>종류</TableHead>
-            <TableHead className={`${head} hidden md:table-cell`}>참여</TableHead>
+            <TableHead className={`${head} ${PEOPLE_COL}`}>참여</TableHead>
             <TableHead className={`${head} hidden sm:table-cell`}>근거</TableHead>
             <TableHead className={`${head} hidden text-right sm:table-cell`}>날짜</TableHead>
           </TableRow>
@@ -281,16 +292,24 @@ function RecordsTable({ rows, onOpen }) {
                   {r.title}
                 </button>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
-                  <span className="text-muted-foreground sm:hidden">{TYPES[r.type]?.[0] || '기타'} · {dateLabel(r.workDate)}</span>
+                  {/* Phones: the type (with its icon), date and evidence count move under the title. */}
+                  <span className="text-muted-foreground inline-flex items-center gap-1 sm:hidden">
+                    <TypeIcon type={r.type} />{TYPES[r.type]?.[0] || '기타'} · {dateLabel(r.workDate)}
+                  </span>
+                  {r.evidenceCount > 0 && (
+                    <span className="text-muted-foreground hidden items-center gap-0.5 min-[340px]:inline-flex sm:hidden" title={`근거 자료 ${r.evidenceCount}개`}>
+                      <Paperclip className="size-3" />{r.evidenceCount}
+                    </span>
+                  )}
                   {(r.status === 'NEEDS_REVIEW' || r.openCommentCount > 0) && (
-                    <span className="inline-flex items-center gap-1 text-amber-600">
+                    <span className="inline-flex items-center gap-1 text-attention">
                       <MessageCircle className="size-3" />{r.openCommentCount > 0 ? `의견 ${r.openCommentCount}개` : STATES[r.status]}
                     </span>
                   )}
                 </span>
               </TableCell>
               <TableCell className="hidden sm:table-cell"><TypeLabel record={r} /></TableCell>
-              <TableCell className="hidden md:table-cell"><People list={r.participants} /></TableCell>
+              <TableCell className={PEOPLE_COL}><People list={r.participants} /></TableCell>
               <TableCell className="text-muted-foreground hidden sm:table-cell">
                 {r.evidenceCount > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="size-3.5" />{r.evidenceCount}</span>}
               </TableCell>

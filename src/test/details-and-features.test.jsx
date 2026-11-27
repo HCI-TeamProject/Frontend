@@ -163,6 +163,24 @@ describe('기록 상세(RecordDetail) 및 활동 흐름(Timeline), 팀 관리(Me
     expect(handleSetExclude).toHaveBeenCalledWith(true);
   });
 
+  it('Timeline은 오늘이 속한 기간의 막대만 현재 기간으로 표시한다', () => {
+    const day = n => new Date(Date.now() - n * 864e5).toLocaleDateString('sv-SE');
+    const bucket = (start, count) => ({ periodStart: start, contributionCount: count, byType: [] });
+    const stats = { formula: '', members: [] };
+    const show = buckets => render(<Timeline timeline={{ buckets }} stats={stats} unit="WEEK" setUnit={vi.fn()} exclude={false} setExclude={vi.fn()} openRecord={vi.fn()} />);
+    const currentBars = () => screen.getByRole('list', { name: '기간별 기여 기록 수' }).querySelectorAll('[aria-current="true"]');
+
+    // 마지막 기간이 이번 주(3일 전 시작)이면 그 막대 하나만 현재 기간이다.
+    const { unmount } = show([bucket(day(10), 2), bucket(day(3), 1)]);
+    expect(currentBars()).toHaveLength(1);
+    expect(currentBars()[0]).toHaveAttribute('title', expect.stringContaining(day(3)));
+    unmount();
+
+    // 마지막 기록이 몇 주 전에 끝났으면 현재 기간 막대는 없다.
+    show([bucket(day(40), 2), bucket(day(33), 4)]);
+    expect(currentBars()).toHaveLength(0);
+  });
+
   it('Members 컴포넌트는 초대 코드 복사 및 팀원 목록을 렌더링해야 한다', async () => {
     const mockTeam = {
       teamId: 't1',

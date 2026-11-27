@@ -1,11 +1,70 @@
 // Team management: invite code, members, settings.
 import React from 'react';
-import { LogOut, Pencil, Copy } from 'lucide-react';
+import { Copy, Pencil, UserMinus } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { confirmAction, api } from '../lib/api.js';
 import { Avatar } from '../components/common.jsx';
 
+function Setting({title,text,children}){
+  return <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="grid gap-0.5"><strong className="text-sm font-medium">{title}</strong><p className="text-muted-foreground text-sm">{text}</p></div>
+    {children}
+  </div>;
+}
+
 export function Members({team,user,leader,busy,run,notify,refresh,loadTeams,openTeamEdit}){
   async function copy(){try{await navigator.clipboard.writeText(team.inviteCode);notify('초대 코드를 복사했어요.')}catch{notify(`초대 코드: ${team.inviteCode}`)}}
-  async function remove(id,self){if(!await confirmAction(self?'팀에서 나갈까요? 기존 기여 기록은 보존됩니다.':'이 팀원을 내보낼까요? 기존 기여 기록은 보존됩니다.'))return;await run(async()=>{await api(`/teams/${team.teamId}/members/${self?'me':id}`,{method:'DELETE'});if(self)await loadTeams();else await refresh()},self?'팀에서 나왔어요.':'팀원 목록을 변경했어요.')}
-  return <><section className="invite-panel"><div><span className="eyebrow">BETTER TOGETHER</span><h2>새로운 팀원을 초대하세요</h2><p>초대 코드를 공유하면 같은 팀에서 기록을 모을 수 있어요.</p></div><div className="invite-code"><span>{team.inviteCode}</span><button className="button primary" onClick={copy}><Copy size={16}/>복사</button></div></section><section className="panel"><div className="section-heading"><div><h2>{team.name} <span className="count">{team.members.length}명</span></h2><p>{team.description||'함께 만들어가는 팀'}</p></div>{leader&&<button className="button outline" onClick={openTeamEdit}><Pencil size={15}/>팀 정보 수정</button>}</div>{team.members.map((m,i)=><div className="member-row" key={m.userId}><Avatar name={m.name} index={i}/><div className="member-info"><strong>{m.name} {m.userId===user.id&&<small>나</small>}</strong><span>{m.email}</span></div><span className={'role-pill '+(m.role==='LEADER'?'leader':'')}>{m.role==='LEADER'?'팀장':'팀원'}</span>{leader&&m.userId!==user.id&&<><button className="text-button" disabled={busy} onClick={async()=>{if(await confirmAction(`${m.name} 님에게 팀장을 위임할까요? 내 역할은 일반 팀원으로 바뀝니다.`))run(async()=>{await api(`/teams/${team.teamId}/leader`,{method:'PATCH',body:{userId:m.userId}});await refresh();await loadTeams()},'팀장을 위임했어요.')}}>팀장 위임</button><button className="icon-button danger" disabled={busy} aria-label={`${m.name} 내보내기`} onClick={()=>remove(m.userId,false)}><LogOut size={16}/></button></>}</div>)}</section><section className="panel settings-panel"><h3>팀 설정</h3>{leader?<><div><div><strong>초대 코드 재발급</strong><p>새 코드를 발급하면 기존 코드로는 참여할 수 없어요.</p></div><button className="button outline" disabled={busy} onClick={async()=>{if(await confirmAction('새 초대 코드를 발급할까요? 기존 코드는 사용할 수 없게 됩니다.'))run(async()=>{await api(`/teams/${team.teamId}/invite-code`,{method:'POST'});await refresh()},'새 초대 코드를 발급했어요.')}}>재발급</button></div><p className="field-help">팀장은 다른 팀원에게 팀장을 위임한 후 나갈 수 있어요.</p></>:<div><div><strong>팀 나가기</strong><p>참여했던 기록과 근거는 팀에 남아 있어요.</p></div><button className="button outline danger" disabled={busy} onClick={()=>remove(user.id,true)}>팀 나가기</button></div>}</section></>
+  async function remove(id,self){if(!await confirmAction(self?'팀에서 나갈까요? 기존 기여 기록은 보존됩니다.':'이 팀원을 내보낼까요? 기존 기여 기록은 보존됩니다.',{label:self?'팀 나가기':'내보내기',danger:true}))return;await run(async()=>{await api(`/teams/${team.teamId}/members/${self?'me':id}`,{method:'DELETE'});if(self)await loadTeams();else await refresh()},self?'팀에서 나왔어요.':'팀원 목록을 변경했어요.')}
+  return <div className="flex flex-col gap-6">
+    {/* Inviting is this page's one main action, so the copy button is the only green one. */}
+    <Card className="shadow-xs">
+      <CardContent className="flex flex-wrap items-center justify-between gap-4">
+        <div className="grid gap-1"><h2 className="font-semibold">새로운 팀원을 초대하세요</h2><p className="text-muted-foreground text-sm">초대 코드를 공유하면 같은 팀에서 기록을 모을 수 있어요.</p></div>
+        <div className="bg-muted/60 flex w-full items-center justify-between gap-4 rounded-lg border py-1.5 pr-1.5 pl-4 sm:w-auto">
+          <span className="font-mono text-lg font-semibold tracking-[0.2em]">{team.inviteCode}</span>
+          <Button onClick={copy}><Copy/>복사</Button>
+        </div>
+      </CardContent>
+    </Card>
+
+    <Card className="shadow-xs">
+      <CardHeader>
+        <CardTitle>{team.name} <span className="text-muted-foreground font-normal">{team.members.length}명</span></CardTitle>
+        {team.description&&<CardDescription>{team.description}</CardDescription>}
+        {leader&&<CardAction><Button variant="outline" size="sm" onClick={openTeamEdit}><Pencil/>팀 정보 수정</Button></CardAction>}
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y">
+          {team.members.map(m=>{const me=m.userId===user.id;return <li key={m.userId} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+            <Avatar name={m.name} src={m.avatarUrl}/>
+            <div className="grid min-w-0 flex-1 leading-tight">
+              <strong className="flex items-center gap-1.5 text-sm font-medium"><span className="truncate">{m.name}</span>{me&&<small className="bg-primary-soft text-primary rounded px-1 py-0.5 text-[11px] leading-none font-medium">나</small>}</strong>
+              <span className="text-muted-foreground truncate text-xs">{m.email}</span>
+            </div>
+            <Badge variant={m.role==='LEADER'?'secondary':'outline'} className={m.role==='LEADER'?'':'text-muted-foreground'}>{m.role==='LEADER'?'팀장':'팀원'}</Badge>
+            {leader&&!me&&<div className="flex items-center gap-1">
+              <Button variant="ghost" size="sm" disabled={busy} onClick={async()=>{if(await confirmAction(`${m.name} 님에게 팀장을 위임할까요? 내 역할은 일반 팀원으로 바뀝니다.`,{label:'위임하기'}))run(async()=>{await api(`/teams/${team.teamId}/leader`,{method:'PATCH',body:{userId:m.userId}});await refresh();await loadTeams()},'팀장을 위임했어요.')}}>팀장 위임</Button>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" disabled={busy} aria-label={`${m.name} 내보내기`} title={`${m.name} 내보내기`} onClick={()=>remove(m.userId,false)}><UserMinus/></Button>
+            </div>}
+          </li>})}
+        </ul>
+      </CardContent>
+    </Card>
+
+    <Card className="shadow-xs">
+      <CardHeader><CardTitle>팀 설정</CardTitle></CardHeader>
+      <CardContent className="grid gap-3">
+        {leader?<>
+          <Setting title="초대 코드 재발급" text="새 코드를 발급하면 기존 코드로는 참여할 수 없어요.">
+            <Button variant="outline" disabled={busy} onClick={async()=>{if(await confirmAction('새 초대 코드를 발급할까요? 기존 코드는 사용할 수 없게 됩니다.',{label:'재발급'}))run(async()=>{await api(`/teams/${team.teamId}/invite-code`,{method:'POST'});await refresh()},'새 초대 코드를 발급했어요.')}}>재발급</Button>
+          </Setting>
+          <p className="text-muted-foreground text-xs">팀장은 다른 팀원에게 팀장을 위임한 후 나갈 수 있어요.</p>
+        </>:<Setting title="팀 나가기" text="참여했던 기록과 근거는 팀에 남아 있어요.">
+          <Button variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={busy} onClick={()=>remove(user.id,true)}>팀 나가기</Button>
+        </Setting>}
+      </CardContent>
+    </Card>
+  </div>;
 }

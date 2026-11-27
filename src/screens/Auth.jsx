@@ -103,8 +103,8 @@ export function Auth({ onLogin, notify }) {
             <span className="text-base font-semibold text-foreground">모아</span>
           </div>
           {/* CardTitle is a div, so the page heading goes inside it. */}
-          <CardTitle><h1 className="text-2xl tracking-tight">{signup ? '우리의 기록을 시작해요' : '다시 만나서 반가워요'}</h1></CardTitle>
-          <CardDescription>{signup ? '이메일로 가입하고 첫 팀을 만들어보세요.' : '로그인하고 팀의 이야기를 이어가세요.'}</CardDescription>
+          <CardTitle><h1 className="text-2xl tracking-tight">{signup ? '회원가입' : '로그인'}</h1></CardTitle>
+          {signup && <CardDescription>이메일로 가입하고 첫 팀을 만들어보세요.</CardDescription>}
         </CardHeader>
 
         <CardContent>
@@ -126,7 +126,7 @@ export function Auth({ onLogin, notify }) {
 
         <CardFooter className="flex-col gap-4">
           <p className="text-muted-foreground text-sm">
-            {signup ? '이미 계정이 있나요? ' : '아직 모아가 처음인가요? '}
+            {signup ? '이미 계정이 있나요? ' : '계정이 없나요? '}
             <button type="button" onClick={toggleMode} className="text-foreground font-medium underline underline-offset-4">
               {signup ? '로그인' : '회원가입'}
             </button>
