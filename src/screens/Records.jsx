@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { TYPES, STATES } from '../lib/constants.js';
-import { Empty, RecordRow } from '../components/common.jsx';
+import { Collapsing, Empty, RecordRow, useFresh } from '../components/common.jsx';
 
 // Besides single types, the type filter takes a whole category ('@PROCESS',
 // '@OUTPUT'), and the status filter takes 'ATTENTION': records waiting for
@@ -64,6 +64,10 @@ export function Records({team,stats,records,filters,setFilters,openRecord}){
     const dateB=b.workDate||'';
     return filters.sort==='ASC'?dateA.localeCompare(dateB):dateB.localeCompare(dateA);
   });
+  // A record added while this list is open opens up in its place, tinted for a moment
+  // (starting just as the editor's dialog has gone). Typing in the search box
+  // does not replay the list's fade; choosing a filter or a sort order does.
+  const fresh=useFresh(records.map(r=>r.contributionId),team?.teamId);
   const reset=()=>setFilters({q:'',type:'',status:'',person:'',period:'',sort:'DESC'});
   const set=(key,value)=>setFilters({...filters,[key]:value===ALL?'':value});
   const people=stats?.members||team.members;
@@ -96,7 +100,7 @@ export function Records({team,stats,records,filters,setFilters,openRecord}){
         </Select>
       </div>
       {filtered.length
-        ?<ul className="divide-y">{filtered.map(r=><li key={r.contributionId}><RecordRow record={r} onClick={()=>openRecord(r.contributionId)} expanded/></li>)}</ul>
+        ?<ul key={[filters.type,filters.status,filters.person,filters.period,filters.sort].join('|')} className="animate-in fade-in-0 divide-y duration-200">{filtered.map(r=><Collapsing as="li" key={r.contributionId} entering={fresh.has(r.contributionId)} style={fresh.has(r.contributionId)?{animationDelay:'120ms'}:undefined}><RecordRow record={r} onClick={()=>openRecord(r.contributionId)} expanded/></Collapsing>)}</ul>
         :<Empty title={records.length?'조건에 맞는 기록이 없어요':'아직 기록이 없어요'} text={records.length?'검색어나 필터를 바꿔보세요.':'자료 조사나 회의처럼 과정에서 한 일도 기록할 수 있어요.'} action={records.length>0&&applied>0?<Button variant="outline" onClick={reset}>필터 초기화</Button>:undefined}/>}
     </section>
   </div>

@@ -47,7 +47,8 @@ function StatStrip({ items }) {
 }
 
 // GitHub-style contribution grid: one column per week (Monday first), one
-// square per day, darker for more records that day.
+// square per day, darker for more records that day. The squares appear week by
+// week, oldest first.
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
 const LEVELS = ['bg-muted', 'bg-primary/30', 'bg-primary/55', 'bg-primary/80', 'bg-primary'];
 // Shades are relative to the busiest day, like GitHub's, so a team that logs
@@ -132,7 +133,7 @@ function ContributionGrid({ records, extraWeeks = 0 }) {
                   return (
                     <Tooltip key={w}>
                       <TooltipTrigger asChild>
-                        <span className={`rounded-[3px] ${LEVELS[level(day.total, max)]}`} />
+                        <span className={`animate-in fade-in-0 zoom-in-50 fill-mode-both rounded-[3px] duration-300 ${LEVELS[level(day.total, max)]}`} style={{ animationDelay: `${Math.min(w, 40) * 14}ms` }} />
                       </TooltipTrigger>
                       <TooltipContent>
                         {shortDate(day.date)} · {day.total ? `과정 ${day.process} · 결과 ${day.result}` : '기록 없음'}
@@ -208,8 +209,11 @@ function MemberContributions({ members, records, userId, onOpen, onInvite }) {
                 )}
               </span>
               <span className="bg-muted flex h-2 overflow-hidden rounded-full" aria-hidden="true">
-                <span className="bg-primary h-full" style={{ width: `${(m.process / max) * 100}%` }} />
-                <span className="bg-primary/35 h-full" style={{ width: `${(m.result / max) * 100}%` }} />
+                {/* Fills from the left when it appears; the two parts then follow their numbers. */}
+                <span className="animate-bar-fill flex h-full w-full origin-left">
+                  <span className="bg-primary h-full transition-[width] duration-500" style={{ width: `${(m.process / max) * 100}%` }} />
+                  <span className="bg-primary/35 h-full transition-[width] duration-500" style={{ width: `${(m.result / max) * 100}%` }} />
+                </span>
               </span>
               <span className="w-8 text-right tabular-nums">{m.total}건</span>
               </button>
@@ -350,7 +354,7 @@ export function Dashboard({ team, user, records, navigate, setFilters, openRecor
   return (
     <div className="flex flex-col gap-6">
       <StatStrip items={[
-        { label: '전체 기록', value: records.length, meta: `최근 4주 +${recent}`, onClick: () => showRecords() },
+        { label: '전체 기록', value: records.length, meta: `최근 4주 동안 ${recent}개`, onClick: () => showRecords() },
         { label: '과정 기록', value: process.length, meta: `결과 기록 ${result.length}개`, onClick: () => showRecords({ type: '@PROCESS' }) },
         { label: '확인 필요', value: attention.length, alert: attention.length > 0,
           meta: '검토 필요 · 남은 의견', onClick: () => showRecords({ status: ATTENTION }) },

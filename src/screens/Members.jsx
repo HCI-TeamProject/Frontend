@@ -1,11 +1,11 @@
 // Team management: invite code, members, settings.
-import React from 'react';
-import { Copy, Pencil, UserMinus } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Copy, Pencil, UserMinus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { confirmAction, api } from '../lib/api.js';
-import { Avatar } from '../components/common.jsx';
+import { Avatar, Collapsing, useLingering } from '../components/common.jsx';
 
 function Setting({title,text,children}){
   return <div className="flex flex-wrap items-center justify-between gap-3">
@@ -15,7 +15,11 @@ function Setting({title,text,children}){
 }
 
 export function Members({team,user,leader,busy,run,notify,refresh,loadTeams,openTeamEdit}){
-  async function copy(){try{await navigator.clipboard.writeText(team.inviteCode);notify('초대 코드를 복사했어요.')}catch{notify(`초대 코드: ${team.inviteCode}`)}}
+  // After a copy the button itself says so for a moment, so the feedback is where the eyes are.
+  const [copied,setCopied]=useState(false),copiedTimer=useRef(null);
+  useEffect(()=>()=>clearTimeout(copiedTimer.current),[]);
+  async function copy(){try{await navigator.clipboard.writeText(team.inviteCode);notify('초대 코드를 복사했어요.');setCopied(true);clearTimeout(copiedTimer.current);copiedTimer.current=setTimeout(()=>setCopied(false),2000)}catch{notify(`초대 코드: ${team.inviteCode}`)}}
+  const members=useLingering(team.members,m=>m.userId,team.teamId);
   async function remove(id,self){if(!await confirmAction(self?'팀에서 나갈까요? 기존 기여 기록은 보존됩니다.':'이 팀원을 내보낼까요? 기존 기여 기록은 보존됩니다.',{label:self?'팀 나가기':'내보내기',danger:true}))return;await run(async()=>{await api(`/teams/${team.teamId}/members/${self?'me':id}`,{method:'DELETE'});if(self)await loadTeams();else await refresh()},self?'팀에서 나왔어요.':'팀원 목록을 변경했어요.')}
   return <div className="flex flex-col gap-6">
     {/* Inviting is this page's one main action, so the copy button is the only green one. */}
@@ -24,7 +28,7 @@ export function Members({team,user,leader,busy,run,notify,refresh,loadTeams,open
         <div className="grid gap-1"><h2 className="font-semibold">새로운 팀원을 초대하세요</h2><p className="text-muted-foreground text-sm">초대 코드를 공유하면 같은 팀에서 기록을 모을 수 있어요.</p></div>
         <div className="bg-muted/60 flex w-full items-center justify-between gap-4 rounded-lg border py-1.5 pr-1.5 pl-4 sm:w-auto">
           <span className="font-mono text-lg font-semibold tracking-[0.2em]">{team.inviteCode}</span>
-          <Button onClick={copy}><Copy/>복사</Button>
+          <Button onClick={copy} className="min-w-[5.5rem]">{copied?<><Check className="animate-in zoom-in-50 duration-200"/>복사됨</>:<><Copy/>복사</>}</Button>
         </div>
       </CardContent>
     </Card>
@@ -36,8 +40,8 @@ export function Members({team,user,leader,busy,run,notify,refresh,loadTeams,open
         {leader&&<CardAction><Button variant="outline" size="sm" onClick={openTeamEdit}><Pencil/>팀 정보 수정</Button></CardAction>}
       </CardHeader>
       <CardContent>
-        <ul className="divide-y">
-          {team.members.map(m=>{const me=m.userId===user.id;return <li key={m.userId} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+        <ul className="-my-3 divide-y">
+          {members.map(({item:m,leaving})=>{const me=m.userId===user.id;return <Collapsing as="li" key={m.userId} leaving={leaving} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
             <Avatar name={m.name} src={m.avatarUrl}/>
             <div className="grid min-w-0 flex-1 leading-tight">
               <strong className="flex items-center gap-1.5 text-sm font-medium"><span className="truncate">{m.name}</span>{me&&<small className="bg-primary-soft text-primary rounded px-1 py-0.5 text-[11px] leading-none font-medium">나</small>}</strong>
@@ -48,7 +52,7 @@ export function Members({team,user,leader,busy,run,notify,refresh,loadTeams,open
               <Button variant="ghost" size="sm" disabled={busy} onClick={async()=>{if(await confirmAction(`${m.name} 님에게 팀장을 위임할까요? 내 역할은 일반 팀원으로 바뀝니다.`,{label:'위임하기'}))run(async()=>{await api(`/teams/${team.teamId}/leader`,{method:'PATCH',body:{userId:m.userId}});await refresh();await loadTeams()},'팀장을 위임했어요.')}}>팀장 위임</Button>
               <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" disabled={busy} aria-label={`${m.name} 내보내기`} title={`${m.name} 내보내기`} onClick={()=>remove(m.userId,false)}><UserMinus/></Button>
             </div>}
-          </li>})}
+          </Collapsing>})}
         </ul>
       </CardContent>
     </Card>

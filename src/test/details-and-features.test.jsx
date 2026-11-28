@@ -101,19 +101,14 @@ describe('기록 상세(RecordDetail) 및 활동 흐름(Timeline), 팀 관리(Me
       />
     );
 
-    // 해결 처리하기 버튼 클릭
-    const resolveTriggerBtn = screen.getByRole('button', { name: /해결 처리하기/i });
-    fireEvent.click(resolveTriggerBtn);
-
-    // 해결 내용 폼 노출
-    const noteInput = screen.getByPlaceholderText('어떻게 보완했는지 알려주세요');
+    // 미해결 의견 아래에 해결 내용 입력칸과 버튼 하나가 바로 보인다.
+    const noteInput = screen.getByRole('textbox', { name: '해결 내용' });
     fireEvent.change(noteInput, { target: { value: '인터뷰 대상자 선정 과정 본문에 추가함' } });
-
-    const resolveSubmitBtn = screen.getByRole('button', { name: '해결 처리' });
     await act(async () => {
-      fireEvent.click(resolveSubmitBtn);
+      fireEvent.click(screen.getByRole('button', { name: '해결 처리' }));
     });
 
+    expect(handleResolve).toHaveBeenCalledTimes(1);
     expect(handleResolve).toHaveBeenCalledWith(201, '인터뷰 대상자 선정 과정 본문에 추가함');
   });
 
@@ -173,12 +168,79 @@ describe('기록 상세(RecordDetail) 및 활동 흐름(Timeline), 팀 관리(Me
     // 마지막 기간이 이번 주(3일 전 시작)이면 그 막대 하나만 현재 기간이다.
     const { unmount } = show([bucket(day(10), 2), bucket(day(3), 1)]);
     expect(currentBars()).toHaveLength(1);
-    expect(currentBars()[0]).toHaveAttribute('title', expect.stringContaining(day(3)));
+    expect(currentBars()[0]).toHaveAttribute('data-period', day(3));
     unmount();
 
     // 마지막 기록이 몇 주 전에 끝났으면 현재 기간 막대는 없다.
     show([bucket(day(40), 2), bucket(day(33), 4)]);
     expect(currentBars()).toHaveLength(0);
+  });
+
+  it('Timeline은 기간 단위를 바꿔 새 데이터가 와도 막대 목록을 하나만 그린다', () => {
+    const bucket = (start, count) => ({ periodStart: start, contributionCount: count, byType: [] });
+    const props = { stats: { formula: '', members: [] }, setUnit: vi.fn(), exclude: false, setExclude: vi.fn(), openRecord: vi.fn() };
+    const { rerender, container } = render(<Timeline {...props} unit="WEEK" timeline={{ buckets: [bucket('2026-10-05', 2), bucket('2026-10-12', 3)] }} />);
+
+    // 주 → 월 → 일: 매번 새 timeline 객체가 내려온다.
+    rerender(<Timeline {...props} unit="MONTH" timeline={{ buckets: [bucket('2026-10-01', 5)] }} />);
+    rerender(<Timeline {...props} unit="DAY" timeline={{ buckets: [bucket('2026-10-05', 1), bucket('2026-10-06', 0), bucket('2026-10-07', 1)] }} />);
+
+    expect(screen.getAllByRole('list', { name: '기간별 기여 기록 수' })).toHaveLength(1);
+    expect(container.querySelectorAll('button[data-period]')).toHaveLength(3);
+  });
+
+  it('Timeline은 기간이 많으면 최신 구간만 보여주고 화살표로 이전 구간을 넘긴다', () => {
+    // 10월 1일부터 20일치. 테스트 환경에는 화면 폭이 없어 일 단위는 한 번에 14개를 보여준다.
+    const date = n => `2026-10-${String(n).padStart(2, '0')}`;
+    const buckets = Array.from({ length: 20 }, (_, i) => ({ periodStart: date(i + 1), contributionCount: i % 3, byType: [] }));
+    const { container } = render(<Timeline timeline={{ buckets }} stats={{ formula: '', members: [] }} unit="DAY" setUnit={vi.fn()} exclude={false} setExclude={vi.fn()} openRecord={vi.fn()} />);
+    const periods = () => [...container.querySelectorAll('button[data-period]')].map(b => b.dataset.period);
+    const prev = screen.getByRole('button', { name: '이전 기간' });
+    const next = screen.getByRole('button', { name: '다음 기간' });
+
+    // 처음에는 가장 최근 14일(10월 7일~20일)이고, 더 최근은 없다.
+    expect(periods()).toHaveLength(14);
+    expect(periods()[0]).toBe(date(7));
+    expect(periods().at(-1)).toBe(date(20));
+    expect(screen.getByText('10월 7일 ~ 10월 20일')).toBeInTheDocument();
+    expect(next).toBeDisabled();
+
+    // 이전으로 넘기면 가장 오래된 날부터 14일이 보이고, 더 이전은 없다.
+    fireEvent.click(prev);
+    expect(periods()[0]).toBe(date(1));
+    expect(periods()).toHaveLength(14);
+    expect(prev).toBeDisabled();
+
+    fireEvent.click(next);
+    expect(periods().at(-1)).toBe(date(20));
+  });
+
+  it('Timeline의 기여율 계산 설명은 누르면 열리고 다시 누르면 닫힌다', () => {
+    render(<Timeline timeline={{ buckets: [] }} stats={{ formula: '기여율 계산식', members: [] }} unit="WEEK" setUnit={vi.fn()} exclude={false} setExclude={vi.fn()} openRecord={vi.fn()} />);
+    const toggle = screen.getByRole('button', { name: '기여율은 어떻게 계산하나요?' });
+    const answer = screen.getByText('기여율 계산식').closest('[inert], [id]');
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById(toggle.getAttribute('aria-controls'))).toContainElement(answer);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('Members에서 팀원이 빠지면 그 줄은 접히는 동안 잠깐 남았다가 사라진다', async () => {
+    const member = (id, name) => ({ userId: id, name, email: `${name}@moa.local`, role: id === 1 ? 'LEADER' : 'MEMBER' });
+    const team = { teamId: 't1', name: '팀', inviteCode: 'ABCD1234', members: [member(1, '희준'), member(2, '민지'), member(3, '성우')] };
+    const props = { user: { id: 1 }, leader: true, busy: false, run: vi.fn(), notify: vi.fn(), refresh: vi.fn(), loadTeams: vi.fn(), openTeamEdit: vi.fn() };
+    const { rerender } = render(<Members {...props} team={team} />);
+
+    rerender(<Members {...props} team={{ ...team, members: [member(1, '희준'), member(3, '성우')] }} />);
+    // 방금 빠진 줄은 누를 수 없는 상태로 남아 접힌다.
+    const leaving = screen.getByText('민지@moa.local').closest('li');
+    expect(leaving).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    await waitFor(() => expect(screen.queryByText('민지@moa.local')).not.toBeInTheDocument(), { timeout: 1000 });
   });
 
   it('Members 컴포넌트는 초대 코드 복사 및 팀원 목록을 렌더링해야 한다', async () => {

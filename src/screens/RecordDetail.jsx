@@ -2,7 +2,7 @@
 // Vercel deployment page: the title and actions on top, then a wide column for
 // what was done (description, evidence, review comments) and a narrow one for
 // who did it and the record's facts.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowUpRight, Check, CheckCircle2, Download, FileText, Link as LinkIcon, Loader2, Paperclip, Pencil, Plus, Trash2, X,
 } from 'lucide-react';
@@ -16,6 +16,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { TYPES, STATES, SIZES, fullDateLabel, timeLabel } from '../lib/constants.js';
+import { Collapsing, Reveal, useFresh, useLingering } from '../components/common.jsx';
 
 const isProcess = type => TYPES[type]?.[2] === 'PROCESS';
 const STATUS_STYLE = {
@@ -23,6 +24,9 @@ const STATUS_STYLE = {
   NEEDS_REVIEW: 'border-attention-border bg-attention-soft text-attention',
   RESOLVED: 'text-foreground',
 };
+
+// Stands in a list for "there is nothing here yet".
+const NONE = { evidenceId: 'none', commentId: 'none' };
 
 function Busy({ busy, children, ...props }) {
   return <Button disabled={busy} {...props}>{busy && <Loader2 className="animate-spin" />}{children}</Button>;
@@ -48,6 +52,11 @@ function Fact({ label, children }) {
 
 function EvidenceSection({ d, busy, editable, onRemoveEvidence, onAddEvidence, onDownload }) {
   const [adding, setAdding] = useState(false);
+  // The "nothing yet" line is a row of the list like any other, so it trades places
+  // with the first or last real row through the same opening and folding motion.
+  const shown = d.evidences.length ? d.evidences : [NONE];
+  const fresh = useFresh(shown.map(e => e.evidenceId), d.contributionId);
+  const rows = useLingering(shown, e => e.evidenceId, d.contributionId);
   const [mode, setMode] = useState('link');
   const [error, setError] = useState('');
   async function submit(e) {
@@ -65,19 +74,24 @@ function EvidenceSection({ d, busy, editable, onRemoveEvidence, onAddEvidence, o
         <CardTitle>근거 자료 <span className="text-muted-foreground font-normal">{d.evidences.length}</span></CardTitle>
         {editable && <CardAction><Button size="sm" variant="outline" onClick={() => setAdding(a => !a)}><Plus />근거 추가</Button></CardAction>}
       </CardHeader>
-      <CardContent className="grid grid-cols-1 gap-2">
-        {d.evidences.length ? d.evidences.map(e => (
-          <div key={e.evidenceId} className="flex min-w-0 items-center gap-3 rounded-md border px-3 py-2">
+      <CardContent className="grid grid-cols-1">
+        {/* Each row carries its own bottom margin (cancelled once by -mb-2), so a row
+            that is removed folds away together with its spacing. */}
+        <div className="-mb-2">{rows.map(({ item: e, leaving }) => e === NONE
+          ? <Collapsing key="none" leaving={leaving} entering={fresh.has(e.evidenceId)} tint={false} className="mb-2 text-sm text-muted-foreground">연결된 근거가 아직 없어요.</Collapsing>
+          : (
+          <Collapsing key={e.evidenceId} leaving={leaving} entering={fresh.has(e.evidenceId)} className="mb-2 flex min-w-0 items-center gap-3 rounded-md border px-3 py-2">
             {e.type === 'FILE' ? <Paperclip className="size-4 text-muted-foreground" /> : <LinkIcon className="size-4 text-muted-foreground" />}
             {e.url.startsWith('/api/')
               ? <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-medium hover:underline" onClick={() => onDownload(e)}><span className="truncate">{e.name}</span><Download className="size-3.5 shrink-0" /></button>
               : <a className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium hover:underline" href={/^https?:\/\//.test(e.url) ? e.url : '#'} target="_blank" rel="noopener noreferrer"><span className="truncate">{e.name}</span><ArrowUpRight className="size-3.5 shrink-0" /></a>}
             {editable && <Button size="icon" variant="ghost" className="size-7" disabled={busy} aria-label={`${e.name} 근거 삭제`} onClick={() => onRemoveEvidence(e.evidenceId)}><X /></Button>}
-          </div>
-        )) : <p className="text-sm text-muted-foreground">연결된 근거가 아직 없어요.</p>}
+          </Collapsing>
+        ))}</div>
 
-        {adding && (
-          <form onSubmit={submit} noValidate={false} className="mt-2 grid gap-3 rounded-lg border bg-muted/40 p-4">
+        {/* Always in the page and folded shut until asked for, so it closes as smoothly
+            as it opens: when a new row arrives, the form folds while the row opens. */}
+        <Reveal open={adding}><form onSubmit={submit} noValidate={false} className="mt-4 grid gap-3 rounded-lg border bg-muted/40 p-4">
             <ToggleGroup type="single" variant="outline" size="sm" value={mode} onValueChange={v => v && setMode(v)} aria-label="근거 종류" className="w-fit">
               <ToggleGroupItem value="link">링크</ToggleGroupItem>
               <ToggleGroupItem value="file">파일</ToggleGroupItem>
@@ -95,8 +109,7 @@ function EvidenceSection({ d, busy, editable, onRemoveEvidence, onAddEvidence, o
               <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>취소</Button>
               <Busy type="submit" size="sm" busy={busy}>근거 추가</Busy>
             </div>
-          </form>
-        )}
+          </form></Reveal>
       </CardContent>
     </Card>
   );
@@ -105,8 +118,16 @@ function EvidenceSection({ d, busy, editable, onRemoveEvidence, onAddEvidence, o
 function CommentsSection({ d, busy, editable, onComment, onResolve }) {
   const [content, setContent] = useState('');
   const [type, setType] = useState('MISSING');
-  const [resolveId, setResolveId] = useState(null);
-  const [note, setNote] = useState('');
+  // What has been typed into each comment's resolve row.
+  const [notes, setNotes] = useState({});
+  const shown = d.comments.length ? d.comments : [NONE];
+  const fresh = useFresh(shown.map(c => c.commentId), d.contributionId);
+  const rows = useLingering(shown, c => c.commentId, d.contributionId);
+  // Comments seen unresolved on this page. Only they get the resolve button: one that
+  // gets resolved here keeps it for the moment it takes to fold away, while a comment
+  // that arrived already resolved never has it.
+  const wasOpen = useRef(new Set());
+  for (const c of d.comments) if (!c.resolved) wasOpen.current.add(c.commentId);
   return (
     <Card className="gap-4">
       <CardHeader>
@@ -114,10 +135,11 @@ function CommentsSection({ d, busy, editable, onComment, onResolve }) {
         <CardDescription>누락된 기여나 수정할 내용을 남겨주세요.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
-        {d.comments.length ? (
-          <ol className="grid gap-4">
-            {d.comments.map(c => (
-              <li key={c.commentId} className={`grid gap-2 ${c.resolved ? 'opacity-80' : ''}`}>
+        <ol className="-mb-4">
+            {rows.map(({ item: c, leaving }) => c === NONE
+              ? <Collapsing as="li" key="none" leaving={leaving} entering={fresh.has(c.commentId)} tint={false} className="mb-4 text-sm text-muted-foreground">아직 보완 의견이 없어요.</Collapsing>
+              : (
+              <Collapsing as="li" key={c.commentId} leaving={leaving} entering={fresh.has(c.commentId)} className={`mb-4 grid rounded-md ${c.resolved ? 'opacity-80' : ''}`}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Person person={c.author} size="size-6" />
                   <span className="font-medium">{c.author?.name}</span>
@@ -125,28 +147,31 @@ function CommentsSection({ d, busy, editable, onComment, onResolve }) {
                   <span className="text-xs text-muted-foreground">{timeLabel(c.createdAt)}</span>
                   {c.resolved && <Badge variant="secondary"><Check />해결됨</Badge>}
                 </div>
-                <p className="pl-8 text-sm leading-relaxed">{c.content}</p>
-                {c.resolved ? (
-                  <p className="ml-8 flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-                    <span>{c.resolvedBy?.name} · {c.resolutionNote || '보완 완료'} <span className="text-xs">{timeLabel(c.resolvedAt)}</span></span>
-                  </p>
-                ) : editable && (resolveId === c.commentId ? (
-                  <form className="ml-8 grid gap-2" onSubmit={async e => { e.preventDefault(); if (await onResolve(c.commentId, note)) { setResolveId(null); setNote(''); } }}>
-                    <Label htmlFor={`resolve-${c.commentId}`}>해결 내용</Label>
-                    <Input id={`resolve-${c.commentId}`} value={note} maxLength={500} onChange={e => setNote(e.target.value)} placeholder="어떻게 보완했는지 알려주세요" />
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" size="sm" variant="ghost" onClick={() => setResolveId(null)}>취소</Button>
-                      <Busy type="submit" size="sm" busy={busy}>해결 처리</Busy>
-                    </div>
-                  </form>
-                ) : (
-                  <Button size="sm" variant="ghost" className="ml-6 w-fit" onClick={() => setResolveId(c.commentId)}>해결 처리하기 <Check /></Button>
-                ))}
-              </li>
+                <p className="mt-2 pl-8 text-sm leading-relaxed">{c.content}</p>
+                {/* Under the comment text: one row to resolve it (an optional note and a single
+                    button; the note can only be sent now, the server cannot add one later),
+                    or the resolution. Both stay in the page and trade places by folding and
+                    opening, and they are about the same height, so the list barely moves. */}
+                <Reveal appear={false} open={Boolean(c.resolved)}>
+                  {c.resolved && (
+                    <p className="mt-2 ml-8 flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+                      <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                      <span>{c.resolvedBy?.name} · {c.resolutionNote || '보완 완료'} <span className="text-xs">{timeLabel(c.resolvedAt)}</span></span>
+                    </p>
+                  )}
+                </Reveal>
+                {editable && wasOpen.current.has(c.commentId) && (
+                  <Reveal appear={false} open={!c.resolved}>
+                    <form className="flex items-center gap-2 pt-2 pl-8" onSubmit={e => { e.preventDefault(); onResolve(c.commentId, (notes[c.commentId] || '').trim()); }}>
+                      <Input aria-label="해결 내용" className="h-8 flex-1" maxLength={500} placeholder="어떻게 보완했는지 적고 해결 처리 (선택)"
+                        value={notes[c.commentId] || ''} onChange={e => setNotes(n => ({ ...n, [c.commentId]: e.target.value }))} />
+                      <Busy type="submit" size="sm" variant="outline" className="shrink-0" busy={busy}>{!busy && <Check />}해결 처리</Busy>
+                    </form>
+                  </Reveal>
+                )}
+              </Collapsing>
             ))}
           </ol>
-        ) : <p className="text-sm text-muted-foreground">아직 보완 의견이 없어요.</p>}
 
         <Separator />
         <form className="grid gap-3" onSubmit={async e => { e.preventDefault(); if (await onComment({ commentType: type, content })) setContent(''); }}>
@@ -214,7 +239,7 @@ export function RecordDetail({ detail: d, userId, busy, editable, removable, onE
                     <span className="text-sm tabular-nums">{p.share}%</span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, p.share || 0)}%` }} />
+                    <div className="animate-bar-fill h-full origin-left rounded-full bg-primary transition-[width] duration-500" style={{ width: `${Math.min(100, p.share || 0)}%` }} />
                   </div>
                 </div>
               ))}

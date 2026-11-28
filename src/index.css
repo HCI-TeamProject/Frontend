@@ -55,6 +55,66 @@
 }
 
 @theme inline {
+  /* Motion is short and always says that something changed; prefers-reduced-motion
+     turns all of it off (see the base layer).
+     bar-fill   share and contribution bars fill from the left when they appear
+     row-in     a row that was just added opens up, tinted for a moment (tint-out)
+     row-out    a row that was just deleted fades and folds shut */
+  --animate-bar-fill: bar-fill 600ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  @keyframes bar-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  /* A row is a one-row grid (see Collapsing in common.jsx). It opens by growing that
+     track while it fades in, and closes by fading first and then shrinking, both on
+     the same curve and length so a row leaving and one arriving trade places smoothly. */
+  --animate-row-in: row-in 320ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  @keyframes row-in {
+    0% {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    50% {
+      opacity: 0;
+    }
+    100% {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+  }
+  --animate-row-out: row-out 320ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  @keyframes row-out {
+    0% {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
+    }
+    100% {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+  /* The tint on a row that was just added, fading back to nothing. */
+  --animate-tint-out: tint-out 1600ms ease-out both;
+  @keyframes tint-out {
+    0%,
+    35% {
+      background-color: var(--primary-soft);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+  /* Timeline bars rise from the baseline when the chart's data changes. */
+  --animate-bar-grow: bar-grow 450ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  @keyframes bar-grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   --radius-sm: calc(var(--radius) - 4px);

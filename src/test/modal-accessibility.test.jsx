@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { Modal, ConfirmDialog, Toaster } from '../main.jsx';
+import { PageSkeleton } from '../components/common.jsx';
 
 // Modal and ConfirmDialog are Radix Dialog / AlertDialog. jsdom has no media
 // queries, so they skip the exit motion and report closing straight away.
@@ -132,6 +133,15 @@ describe('HCI 및 접근성 - 모달 & 대화상자 인터랙션 테스트', () 
     expect(document.activeElement).toBe(confirmBtn);
     await user.tab();
     expect(document.activeElement).toBe(cancelBtn);
+  });
+
+  it('로딩 뼈대 화면은 대시보드와 기록 상세 두 모양 모두 그려지고 상태를 알린다', () => {
+    const { rerender } = render(<PageSkeleton />);
+    expect(screen.getByRole('status', { name: '기록을 불러오고 있어요…' })).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(5);
+
+    rerender(<PageSkeleton variant="record" />);
+    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(5);
   });
 
   it('토스트는 알림 영역에 메시지를 보여주고 닫기 버튼으로 닫을 수 있다', async () => {

@@ -1,11 +1,12 @@
 // Small pieces shared across screens: brand, avatar, status, modal, confirm, record row.
 // Colour follows the rule in index.css: green only for the main action, the
 // current selection and what is mine; people and record types stay neutral.
-import React, { createContext, useCallback, useContext, useRef, useState, useSyncExternalStore } from 'react';
-import { BookOpen, X, Paperclip, Check, MessageCircle, Loader2, FileText, ChevronRight } from 'lucide-react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { BookOpen, X, Paperclip, Check, MessageCircle, Loader2, FileText, ChevronRight, ChevronDown } from 'lucide-react';
 import { Avatar as UiAvatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -40,6 +41,125 @@ export function Empty({title='아직 기록이 없어요',text='첫 기록을 �
 }
 
 export function Loading({children}){return <div className="text-muted-foreground flex min-h-80 items-center justify-center gap-2 text-sm"><Loader2 className="size-4 animate-spin"/>{children}</div>}
+
+// While a page loads: grey blocks in the shape of what is coming, so the layout
+// does not jump when the content arrives. `label` is what a screen reader hears.
+const SkeletonCard=({className,children})=><div className={cn('bg-card grid gap-3 rounded-xl border p-6 shadow-xs',className)}>{children}</div>;
+const SkeletonRows=({count})=>Array.from({length:count},(_,i)=><div key={i} className="flex items-center gap-3"><Skeleton className="size-8 shrink-0 rounded-full"/><Skeleton className="h-4 flex-1"/><Skeleton className="h-4 w-12"/></div>);
+export function PageSkeleton({variant='dashboard',label='기록을 불러오고 있어요…'}){
+  return <div role="status" aria-label={label} className="animate-in fade-in-0 flex flex-col gap-6 duration-300">
+    {variant==='record'?<>
+      <div className="grid gap-3"><div className="flex gap-2"><Skeleton className="h-5 w-16 rounded-full"/><Skeleton className="h-5 w-16 rounded-full"/><Skeleton className="h-5 w-28"/></div><Skeleton className="h-8 w-2/3 max-w-md"/></div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid gap-6"><SkeletonCard><Skeleton className="h-5 w-24"/><Skeleton className="h-4 w-full"/><Skeleton className="h-4 w-4/5"/></SkeletonCard><SkeletonCard><Skeleton className="h-5 w-24"/><Skeleton className="h-10 w-full"/></SkeletonCard></div>
+        <SkeletonCard><Skeleton className="h-5 w-28"/><SkeletonRows count={2}/></SkeletonCard>
+      </div>
+    </>:<>
+      <div className="bg-card grid divide-y overflow-hidden rounded-xl border shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">{[0,1,2].map(i=><div key={i} className="flex items-center gap-3 px-4 py-3"><div className="grid flex-1 gap-1.5"><Skeleton className="h-4 w-20"/><Skeleton className="h-3 w-24"/></div><Skeleton className="h-7 w-8"/></div>)}</div>
+      <div className="grid gap-6 lg:grid-cols-2"><SkeletonCard><Skeleton className="h-5 w-24"/><Skeleton className="h-32 w-full"/></SkeletonCard><SkeletonCard><Skeleton className="h-5 w-24"/><SkeletonRows count={4}/></SkeletonCard></div>
+      <SkeletonCard className="p-4"><SkeletonRows count={5}/></SkeletonCard>
+    </>}
+  </div>;
+}
+
+// Something that opens in place (an inline form) grows downward instead of popping in.
+// Used as {cond && <Reveal>…</Reveal>} it animates the opening only. Kept mounted
+// with <Reveal open={cond}> it also folds shut, and what is inside cannot be
+// reached while it is closed. Put spacing inside it (padding or margin on the
+// content), not as a gap around it, so the spacing folds too.
+export function Reveal({open=true,appear=true,children,className}){
+  // appear={false}: if it is open when first drawn, it is simply there, without the opening motion.
+  const [shown,setShown]=useState(open&&!appear),[settled,setSettled]=useState(open&&!appear);
+  useEffect(()=>{
+    if(!open){setShown(false);setSettled(false);return}
+    const id=requestAnimationFrame(()=>setShown(true));
+    return()=>cancelAnimationFrame(id);
+  },[open]);
+  return <div inert={!open} aria-hidden={!open||undefined} className={cn('grid transition-[grid-template-rows,opacity] duration-[320ms] ease-[cubic-bezier(0.4,0,0.2,1)]',shown?'grid-rows-[1fr] opacity-100':'grid-rows-[0fr] opacity-0',className)} onTransitionEnd={e=>{if(e.target===e.currentTarget&&open)setSettled(true)}}>
+    {/* Clipped while moving or closed; not once open, so focus rings are not cut off. */}
+    <div className={cn('min-h-0',!settled&&'overflow-hidden')}>{children}</div>
+  </div>;
+}
+
+// A list with the rows that were just removed from it kept in place for `ms`, marked
+// `leaving`, so they can fold shut (<Collapsing leaving>) instead of vanishing.
+// Returns [{item, leaving}]. Nothing lingers when `scope` changes.
+export function useLingering(items,idOf,scope,ms=340){
+  const last=useRef(items),lastScope=useRef(scope);
+  const [gone,setGone]=useState([]);
+  const signature=items.map(idOf).join(',');
+  // Layout effect: the removed rows are put back before the browser paints, so
+  // they never blink out and in.
+  useLayoutEffect(()=>{
+    const before=lastScope.current===scope?last.current:[];
+    last.current=items;lastScope.current=scope;
+    const ids=new Set(items.map(idOf));
+    const removed=before.map((item,index)=>({item,index})).filter(x=>!ids.has(idOf(x.item)));
+    if(!removed.length){setGone(g=>g.length?[]:g);return}
+    setGone(removed);
+    const timer=setTimeout(()=>setGone([]),ms);
+    return()=>clearTimeout(timer);
+  },[signature,scope]);
+  const rows=items.map(item=>({item,leaving:false}));
+  for(const x of gone)if(!items.some(i=>idOf(i)===idOf(x.item)))rows.splice(Math.min(x.index,rows.length),0,{item:x.item,leaving:true});
+  return rows;
+}
+
+// A list row that can open and fold shut. It is always a one-row grid with the row's
+// own classes on the innermost element, so its padding and margin open and fold with
+// it; `entering` grows the track (row-in), `leaving` shrinks it (row-out). The
+// structure is the same in every state on purpose: if it changed when the entering
+// animation ended, React would rebuild the row and drop focus and anything typed in it.
+// An entering row is tinted for a moment unless `tint` is false; a leaving row
+// cannot be clicked or focused.
+// Give rows the same classes wherever they sit in the list (no first:/last:
+// spacing): a row that changes size the moment it starts moving looks like a stutter.
+export function Collapsing({as:Tag='div',entering=false,leaving=false,tint=true,className,style,children,...props}){
+  const moving=entering||leaving;
+  return <Tag {...props} style={style} inert={leaving||undefined} aria-hidden={leaving||undefined}
+    className={cn('grid',leaving?'animate-row-out pointer-events-none':entering&&'animate-row-in')}>
+    {/* Clipped only while moving, so focus rings and popovers are not cut off afterwards. */}
+    <div className={cn('min-h-0 min-w-0',moving&&'overflow-hidden')}><div className={cn(className,entering&&tint&&'animate-tint-out')}>{children}</div></div>
+  </Tag>;
+}
+
+// A question that opens its answer below it. The answer stays in the page and its
+// row grows or shrinks, so opening and closing are both animated.
+export function Disclosure({title,children,className}){
+  const [open,setOpen]=useState(false);
+  const id=React.useId();
+  return <div className={className}>
+    <button type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(o=>!o)}
+      className="text-foreground focus-visible:ring-ring/50 flex w-full items-center justify-between gap-2 rounded-sm text-left text-sm outline-none focus-visible:ring-2">
+      {title}<ChevronDown aria-hidden="true" className={cn('text-muted-foreground size-4 shrink-0 transition-transform duration-200',open&&'rotate-180')}/>
+    </button>
+    <div id={id} inert={!open} className={cn('grid transition-[grid-template-rows,opacity] duration-200 ease-out',open?'grid-rows-[1fr] opacity-100':'grid-rows-[0fr] opacity-0')}>
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  </div>;
+}
+
+// Which ids were added to a list since the last render, kept for the length of the
+// row-in and tint-out animations (<Collapsing entering>). Nothing is "new" on the first render or when `scope` (which
+// record, which team) changes.
+export function useFresh(ids,scope){
+  const known=useRef(null),lastScope=useRef(scope);
+  const [fresh,setFresh]=useState(()=>new Set());
+  const signature=ids.join(',');
+  // Layout effect, like useLingering: the row must be "entering" on its very first
+  // paint. Marked a frame later, it shows at full size, snaps shut and opens again.
+  useLayoutEffect(()=>{
+    const before=lastScope.current===scope?known.current:null;
+    known.current=new Set(ids);lastScope.current=scope;
+    if(!before)return;
+    const added=ids.filter(id=>!before.has(id));
+    if(!added.length)return;
+    setFresh(new Set(added));
+    const timer=setTimeout(()=>setFresh(new Set()),1700);
+    return()=>clearTimeout(timer);
+  },[signature,scope]);
+  return fresh;
+}
 
 // A dialog for a form. On phones it is a bottom sheet (Drawer: handle, drag down
 // to close); on wider screens a centred Radix Dialog. Radix handles the focus

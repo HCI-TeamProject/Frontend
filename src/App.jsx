@@ -12,7 +12,7 @@ import { today } from './lib/constants.js';
 import { confirmAction, api, getToken, setToken } from './lib/api.js';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
-import { Empty, Loading, ConfirmDialog } from './components/common.jsx';
+import { Empty, PageSkeleton, ConfirmDialog } from './components/common.jsx';
 import { Auth } from './screens/Auth.jsx';
 import { Dashboard } from './screens/Dashboard.jsx';
 import { Records } from './screens/Records.jsx';
@@ -56,7 +56,9 @@ export function App(){
   // Back/forward between a record and the screen it was opened from.
   useEffect(()=>{const onPop=()=>{const id=recordIdFromHash();if(id){if(teamId)loadRecord(id)}else setView(v=>v==='record'?lastView.current:v)};window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop)},[teamId]);
   // A shared #/records/:id link opens once the team has loaded.
-  useEffect(()=>{const id=recordIdFromHash();if(team&&id&&!openedFromLink.current){openedFromLink.current=true;loadRecord(id)}},[team]);
+  // Only on the first load: before, the first save on a record page opened by a click
+  // counted as "not opened yet" and reloaded the whole page with a flash.
+  useEffect(()=>{if(!team||openedFromLink.current)return;openedFromLink.current=true;const id=recordIdFromHash();if(id)loadRecord(id)},[team]);
   const myMember=team?.members.find(m=>m.userId===user?.id),leader=myMember?.role==='LEADER';
   const editable=detail&&(leader||detail.createdBy?.userId===user?.id||detail.participants.some(p=>p.userId===user?.id));
   const removable=detail&&(leader||detail.createdBy?.userId===user?.id);
@@ -72,7 +74,8 @@ export function App(){
   if(!signed)return <><Auth onLogin={()=>{setSigned(true);setLoadError('')}} notify={notify}/>{toaster}</>;
   return <SidebarProvider>
     <AppSidebar menu={menu} view={view==='record'?lastView.current:view} onNavigate={navigate} reviewCount={reviewCount} user={user} onLogout={logout}/>
-    <SidebarInset>
+    {/* min-w-0: wide content (the day-by-day timeline) scrolls inside its card instead of widening the page. */}
+    <SidebarInset className="min-w-0">
       <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4 sm:h-12">
         {/* Phones: the header says which screen I'm on and switches screens; account
             and team live in the bottom "메뉴" sheet. A record shows "‹" back and its title. */}
@@ -106,7 +109,9 @@ export function App(){
         </BreadcrumbList></Breadcrumb>
         {team&&view!=='account'&&<Button size="sm" className="ml-auto hidden sm:inline-flex" onClick={()=>setModal('new')}><NotebookPen strokeWidth={1.75}/>기여 기록 남기기</Button>}
       </header>
-      <div className="flex flex-1 flex-col gap-6 p-4 pb-24 sm:p-6 lg:p-8">
+      <div className="flex flex-1 flex-col p-4 pb-24 sm:p-6 lg:p-8">
+      {/* Keyed by screen, so moving between screens fades the new one in. */}
+      <div key={view==='record'?`record-${detail?.contributionId||'loading'}`:view} className="animate-in fade-in-0 slide-in-from-bottom-1 flex flex-1 flex-col gap-6 duration-200">
         {/* Record and account pages draw their own title. */}
         {view!=='record'&&view!=='account'&&<div className="flex flex-col gap-1">
           <h1 className="hidden text-2xl font-semibold tracking-tight sm:block">{headings[view][0]}</h1>
@@ -116,13 +121,14 @@ export function App(){
         onUserChange={u=>{setUser(u);if(teamId)refresh().catch(()=>{})}}
         onWithdrawn={()=>{logout();notify('탈퇴했어요.')}}
         onOpenTeam={id=>{setTeamId(id);setView('members')}}/>:
-      loading&&!team?<Loading>기록을 불러오고 있어요…</Loading>:loadError&&!team?<Empty title="기록을 불러오지 못했어요" text={loadError} action={<Button onClick={()=>run(async()=>{await loadTeams();await refresh()})}>다시 불러오기</Button>}/>:!team?<Empty title="아직 팀이 없어요" text="팀을 만들거나, 팀원이 보내준 초대 코드로 참여하세요." action={<Button onClick={()=>setModal('team')}><Plus/>첫 팀 시작하기</Button>}/>:<>
-      {view==='record'&&(detail?<RecordDetail detail={detail} userId={user?.id} busy={busy} editable={editable} removable={removable} onEdit={()=>setModal('record')} onDelete={async()=>{if(await confirmAction('이 기여 기록과 연결된 의견을 삭제할까요? 이 작업은 되돌릴 수 없어요.',{label:'삭제',danger:true}))run(async()=>{await api(prefix+`/${detail.contributionId}`,{method:'DELETE'});await refresh();navigate(lastView.current)},'기록을 삭제했어요.')}} onComment={(body)=>changeDetail('/comments','POST',body,'보완 의견을 남겼어요.')} onResolve={(id,note)=>changeDetail(`/comments/${id}/resolve`,'PATCH',{resolutionNote:note},'보완 의견을 해결했어요.')} onRemoveEvidence={async id=>{if(await confirmAction('이 기록에서 근거 자료 연결을 삭제할까요?',{label:'삭제',danger:true}))changeDetail(`/evidences/${id}`,'DELETE',null,'근거 연결을 삭제했어요.')}} onAddEvidence={async(body,file)=>run(async()=>{let evidence=body;if(file){const form=new FormData();form.append('file',file);evidence=await api(`/teams/${teamId}/files`,{method:'POST',body:form})}setDetail(await api(prefix+`/${detail.contributionId}/evidences`,{method:'POST',body:evidence}));await refresh()},'근거 자료를 추가했어요.')} onDownload={e=>run(async()=>{const blob=await api(e.url.replace(/^\/api/,''),{binary:true});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=e.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)})}/>:<Loading>기록을 불러오고 있어요…</Loading>)}
+      loading&&!team?<PageSkeleton/>:loadError&&!team?<Empty title="기록을 불러오지 못했어요" text={loadError} action={<Button onClick={()=>run(async()=>{await loadTeams();await refresh()})}>다시 불러오기</Button>}/>:!team?<Empty title="아직 팀이 없어요" text="팀을 만들거나, 팀원이 보내준 초대 코드로 참여하세요." action={<Button onClick={()=>setModal('team')}><Plus/>첫 팀 시작하기</Button>}/>:<>
+      {view==='record'&&(detail?<RecordDetail detail={detail} userId={user?.id} busy={busy} editable={editable} removable={removable} onEdit={()=>setModal('record')} onDelete={async()=>{if(await confirmAction('이 기여 기록과 연결된 의견을 삭제할까요? 이 작업은 되돌릴 수 없어요.',{label:'삭제',danger:true}))run(async()=>{await api(prefix+`/${detail.contributionId}`,{method:'DELETE'});await refresh();navigate(lastView.current)},'기록을 삭제했어요.')}} onComment={(body)=>changeDetail('/comments','POST',body,'보완 의견을 남겼어요.')} onResolve={(id,note)=>changeDetail(`/comments/${id}/resolve`,'PATCH',{resolutionNote:note},'보완 의견을 해결했어요.')} onRemoveEvidence={async id=>{if(await confirmAction('이 기록에서 근거 자료 연결을 삭제할까요?',{label:'삭제',danger:true}))changeDetail(`/evidences/${id}`,'DELETE',null,'근거 연결을 삭제했어요.')}} onAddEvidence={async(body,file)=>run(async()=>{let evidence=body;if(file){const form=new FormData();form.append('file',file);evidence=await api(`/teams/${teamId}/files`,{method:'POST',body:form})}setDetail(await api(prefix+`/${detail.contributionId}/evidences`,{method:'POST',body:evidence}));await refresh()},'근거 자료를 추가했어요.')} onDownload={e=>run(async()=>{const blob=await api(e.url.replace(/^\/api/,''),{binary:true});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=e.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)})}/>:<PageSkeleton variant="record"/>)}
       {view==='overview'&&<Dashboard team={team} user={user} records={records} navigate={navigate} setFilters={setFilters} openRecord={openRecord}/>}
       {view==='records'&&<Records team={team} stats={stats} records={records} filters={filters} setFilters={setFilters} openRecord={openRecord}/>}
       {view==='timeline'&&<Timeline userId={user?.id} timeline={timeline} stats={stats} unit={unit} setUnit={setUnit} exclude={exclude} setExclude={setExclude} openRecord={openRecord}/>}
       {view==='members'&&<Members team={team} user={user} leader={leader} busy={busy} run={run} notify={notify} refresh={refresh} loadTeams={loadTeams} openTeamEdit={()=>setModal('editTeam')}/>}
       </>}
+      </div>
       </div>
     </SidebarInset>
     {!modal&&<MobileMenu user={user} onOpenSettings={()=>navigate('account')} onLogout={logout}
