@@ -1,0 +1,185 @@
+
+@import "tailwindcss";
+@import "tw-animate-css";
+/* Pretendard (OFL): Latin and numbers come from Inter. The dynamic subset loads
+   only the Korean glyphs a page uses. */
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* shadcn/ui tokens on a neutral base. Light mode only for now.
+
+   Konkuk University green (#00703C) is the one accent, and it means something:
+     primary        the main action on a screen (one filled button)
+     primary-soft   where I am or what is switched on (current menu, an applied
+                    filter, a selected row), with text-primary on top
+     primary        contribution data (bars, shares) and the "나" label on my row
+   Everything else (people, record types, surfaces) stays neutral. Things waiting for someone use `attention` (amber), never green. */
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.4718 0.1104 155.62);
+  --primary-foreground: oklch(0.985 0 0);
+  --primary-soft: oklch(0.93 0.025 155.62);
+  --attention: oklch(0.555 0.13 66);
+  --attention-soft: oklch(0.972 0.04 85);
+  --attention-border: oklch(0.86 0.1 85);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.4718 0.1104 155.62 / 0.5);
+  --chart-1: oklch(0.4718 0.1104 155.62);
+  --chart-2: oklch(0.82 0.08 155);
+  --chart-3: oklch(0.708 0 0);
+  --chart-4: oklch(0.556 0 0);
+  --chart-5: oklch(0.439 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.4718 0.1104 155.62);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.955 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.4718 0.1104 155.62 / 0.5);
+}
+
+@theme inline {
+  /* Motion is short and always says that something changed; prefers-reduced-motion
+     turns all of it off (see the base layer).
+     bar-fill   share and contribution bars fill from the left when they appear
+     row-in     a row that was just added opens up, tinted for a moment (tint-out)
+     row-out    a row that was just deleted fades and folds shut */
+  --animate-bar-fill: bar-fill 600ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  @keyframes bar-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  /* A row is a one-row grid (see Collapsing in common.jsx). It opens by growing that
+     track while it fades in, and closes by fading first and then shrinking, both on
+     the same curve and length so a row leaving and one arriving trade places smoothly. */
+  --animate-row-in: row-in 320ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  @keyframes row-in {
+    0% {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    50% {
+      opacity: 0;
+    }
+    100% {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+  }
+  --animate-row-out: row-out 320ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  @keyframes row-out {
+    0% {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
+    }
+    100% {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+  /* The tint on a row that was just added, fading back to nothing. */
+  --animate-tint-out: tint-out 1600ms ease-out both;
+  @keyframes tint-out {
+    0%,
+    35% {
+      background-color: var(--primary-soft);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+  /* Timeline bars rise from the baseline when the chart's data changes. */
+  --animate-bar-grow: bar-grow 450ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  @keyframes bar-grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-attention: var(--attention);
+  --color-attention-soft: var(--attention-soft);
+  --color-attention-border: var(--attention-border);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    letter-spacing: -0.01em;
+  }
+  /* Selected text is green everywhere, the same as in the form fields. */
+  ::selection {
+    @apply bg-primary text-primary-foreground;
+  }
+  /* Tailwind's reset leaves buttons with the default cursor. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

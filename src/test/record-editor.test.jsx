@@ -30,7 +30,7 @@ describe('RecordEditor (기여 기록 에디터) 컴포넌트 유효성 검사 �
       />
     );
 
-    expect(screen.getByRole('heading', { name: '어떤 기여를 했나요?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '새 기여 기록' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('예: 사용자 인터뷰 질문지를 함께 정리했어요')).toBeInTheDocument();
 
     // 희준의 체크박스가 체크되어 있는지 확인
@@ -131,7 +131,8 @@ describe('RecordEditor (기여 기록 에디터) 컴포넌트 유효성 검사 �
     fireEvent.change(titleInput, { target: { value: '대용량 첨부 테스트' } });
 
     // 11MB 파일 시뮬레이션
-    const fileInput = container.querySelector('input[type="file"]');
+    // The dialog is rendered in a portal on <body>, outside the render container.
+    const fileInput = document.querySelector('input[type="file"]');
     const largeFile = new File(['x'.repeat(1024)], 'large.pdf', { type: 'application/pdf' });
     Object.defineProperty(largeFile, 'size', { value: 11 * 1024 * 1024 });
 
