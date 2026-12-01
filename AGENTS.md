@@ -19,6 +19,11 @@ UI is built with shadcn/ui (new-york style, JSX) on Tailwind CSS v4.
   flow, record page) are green for everyone, since grey bars read poorly; a
   green "나" label marks my row instead. Anything waiting for someone uses `text-attention` /
   `bg-attention-soft` (amber), and destructive confirms use `destructive`.
+- The login screen is the one place green covers a large area: `AuthPanel`
+  (`src/components/AuthPanel.jsx`) is a decorative green panel beside the form
+  with flowing outlined type and abstract lines and columns. It shows no real
+  data and is hidden from assistive tech. Below 768px the panel is replaced by
+  a full-screen green `TypeBackdrop` with the form floating on it as a card.
 - All screens are on shadcn; the old hand-written `style.css` is gone.
 - `Modal` in `src/components/common.jsx` is a Radix Dialog on wide screens and
   a Drawer (vaul bottom sheet: handle, drag to close) on phones. It opens when

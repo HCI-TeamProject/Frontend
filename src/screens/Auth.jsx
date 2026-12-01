@@ -1,14 +1,15 @@
-// Login and signup: one centered shadcn card over a backdrop of outlined type
-// streaming across the screen.
+// Login and signup. Wide screens: the form on one side and a decorative green
+// panel on the other. Narrow screens: the form is a card floating over a
+// full-screen green backdrop of outlined type.
 import React, { useState } from 'react';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, setToken } from '../lib/api.js';
 import { BrandMark } from '../components/common.jsx';
+import { AuthPanel } from '../components/AuthPanel.jsx';
 import { TypeBackdrop } from '../components/TypeBackdrop.jsx';
 
 const DEMO = { email: 'noclick.heejun@moa.local', password: 'DemoTeam!2026' };
@@ -31,12 +32,16 @@ export function authErrors({ name, email, password }, signup) {
 }
 
 // Label, input and its inline error, wired together for screen readers.
-function Field({ id, label, error, ...input }) {
+// `end` is a control drawn inside the input's right edge.
+function Field({ id, label, error, end, ...input }) {
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} name={id} className="h-10" aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined} {...input} />
+      <div className="relative">
+        <Input id={id} name={id} className={end ? 'h-11 pr-11' : 'h-11'} aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined} {...input} />
+        {end}
+      </div>
       {error && <p id={`${id}-error`} className="text-destructive text-sm">{error}</p>}
     </div>
   );
@@ -44,6 +49,7 @@ function Field({ id, label, error, ...input }) {
 
 export function Auth({ onLogin, notify }) {
   const [signup, setSignup] = useState(false);
+  const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [values, setValues] = useState({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -88,65 +94,85 @@ export function Auth({ onLogin, notify }) {
     }
   }
 
-  function toggleMode() {
-    setSignup(s => !s);
+  function setMode(mode) {
+    setSignup(mode === 'signup');
     setErrors({});
   }
 
   return (
-    <div className="relative flex min-h-svh items-center justify-center overflow-hidden p-4">
-      <TypeBackdrop />
-      <Card className="relative z-10 w-full max-w-sm gap-6 shadow-xl">
-        <CardHeader className="gap-3">
-          <div className="flex items-center gap-2 text-primary">
-            <BrandMark />
-            <span className="text-base font-semibold text-foreground">모아</span>
-          </div>
-          {/* CardTitle is a div, so the page heading goes inside it. */}
-          <CardTitle><h1 className="text-2xl tracking-tight">{signup ? '회원가입' : '로그인'}</h1></CardTitle>
-          {signup && <CardDescription>이메일로 가입하고 첫 팀을 만들어보세요.</CardDescription>}
-        </CardHeader>
+    <div className="relative grid min-h-svh overflow-hidden p-4 md:grid-cols-2 md:bg-card md:p-0">
+      {/* The backdrop sets its own display, so a wrapper hides it on wide screens. */}
+      <div className="absolute inset-0 [--type-bg:var(--primary)] [--type-opacity:0.6] [--type-stroke:var(--primary-foreground)] md:hidden"><TypeBackdrop /></div>
+      <AuthPanel className="hidden md:grid" />
+      <main className="bg-card relative z-10 m-auto flex w-full max-w-sm flex-col rounded-xl border shadow-xl md:m-0 md:max-w-none md:rounded-none md:border-0 md:shadow-none">
+        <div className="flex items-center gap-2 px-6 pt-6 text-primary md:gap-2.5 md:px-8 md:pt-8 md:[&_svg]:size-8">
+          <BrandMark />
+          <span className="text-base font-semibold text-foreground md:text-2xl md:font-bold md:tracking-tight">모아</span>
+        </div>
 
-        <CardContent>
-          <form onSubmit={submit} noValidate className="grid gap-4">
-            {signup && <Field id="name" label="이름" autoComplete="name" placeholder="팀원에게 보여줄 이름"
-              value={values.name} onChange={set('name')} error={errors.name} />}
-            <Field id="email" label="이메일" type="email" autoComplete="email" placeholder="name@example.com"
-              value={values.email} onChange={set('email')} error={errors.email} />
-            <Field id="password" label="비밀번호" type="password"
-              autoComplete={signup ? 'new-password' : 'current-password'}
-              placeholder={signup ? '8자 이상 입력하세요' : '비밀번호를 입력하세요'}
-              value={values.password} onChange={set('password')} error={errors.password} />
-            <Button type="submit" size="lg" className="w-full" disabled={busy} aria-busy={busy || undefined}>
-              {busy && <Loader2 className="animate-spin" />}
-              {signup ? '가입하고 시작하기' : '로그인'}
-            </Button>
-          </form>
-        </CardContent>
+        <div className="flex flex-1 items-center justify-center p-6 md:py-10">
+          <div className="grid w-full max-w-sm gap-6">
+            {/* The tabs say which form this is, so the heading is for screen readers. */}
+            <h1 className="sr-only">{signup ? '회원가입' : '로그인'}</h1>
+            <Tabs value={signup ? 'signup' : 'login'} onValueChange={setMode}>
+              <TabsList className="w-full group-data-[orientation=horizontal]/tabs:h-10">
+                <TabsTrigger value="login">로그인</TabsTrigger>
+                <TabsTrigger value="signup">회원가입</TabsTrigger>
+              </TabsList>
+            </Tabs>
 
-        <CardFooter className="flex-col gap-4">
-          <p className="text-muted-foreground text-sm">
-            {signup ? '이미 계정이 있나요? ' : '계정이 없나요? '}
-            <button type="button" onClick={toggleMode} className="text-foreground font-medium underline underline-offset-4">
-              {signup ? '로그인' : '회원가입'}
-            </button>
-          </p>
-
-          {import.meta.env.VITE_ENABLE_DEMO !== 'false' && (
-            <>
-              <div className="flex w-full items-center gap-3 text-muted-foreground text-xs">
-                <Separator className="flex-1" />먼저 둘러보고 싶다면<Separator className="flex-1" />
-              </div>
-              <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={demo}>
-                체험 팀으로 시작하기 <ArrowRight />
+            <form onSubmit={submit} noValidate className="grid gap-4">
+              {signup && <Field id="name" label="이름" autoComplete="name" placeholder="팀원에게 보여줄 이름"
+                value={values.name} onChange={set('name')} error={errors.name} />}
+              <Field id="email" label="이메일" type="email" autoComplete="email" placeholder="name@example.com"
+                value={values.email} onChange={set('email')} error={errors.email} />
+              <Field id="password" label="비밀번호" type={reveal ? 'text' : 'password'}
+                autoComplete={signup ? 'new-password' : 'current-password'}
+                placeholder={signup ? '8자 이상 입력하세요' : '비밀번호를 입력하세요'}
+                value={values.password} onChange={set('password')} error={errors.password}
+                end={
+                  <button type="button" aria-label={reveal ? '비밀번호 숨기기' : '비밀번호 보기'} aria-pressed={reveal}
+                    onClick={() => setReveal(r => !r)}
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md outline-none focus-visible:ring-[3px]">
+                    {reveal ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                } />
+              <Button type="submit" size="lg" className="h-11 w-full" disabled={busy} aria-busy={busy || undefined}>
+                {busy && <Loader2 className="animate-spin" />}
+                {signup ? '가입하고 시작하기' : '로그인'}
               </Button>
-              <p className="text-muted-foreground text-center text-xs leading-relaxed">
-                가상의 팀과 기록으로 실제 기능을 체험해보세요. 직접 남긴 기록과 변경 사항도 저장됩니다.
-              </p>
-            </>
-          )}
-        </CardFooter>
-      </Card>
+            </form>
+
+            {import.meta.env.VITE_ENABLE_DEMO !== 'false' && (
+              <button type="button" disabled={busy} onClick={demo}
+                className="bg-card hover:bg-accent focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-[background-color,scale] outline-none focus-visible:ring-[3px] active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50">
+                <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+                  <Users className="size-4" />
+                </span>
+                <span className="grid flex-1 gap-0.5">
+                  <span className="text-sm font-medium">체험 팀으로 둘러보기</span>
+                  <span className="text-muted-foreground text-xs">가입 없이 가상의 팀으로 바로 시작해요.</span>
+                </span>
+                <ArrowRight className="size-4 shrink-0" />
+              </button>
+            )}
+
+            {/* Login is one field shorter than signup. This holds the missing
+                field's room below the form (label, gap, input, minus the
+                difference between the two grid gaps), so the centred block
+                keeps one height and the tabs stay under the pointer when
+                the mode changes. Not in the card on narrow screens, where
+                the empty room would read as a lopsided margin and a touch
+                screen has no pointer resting on the tabs. */}
+            {!signup && (
+              <div aria-hidden="true" className="invisible -mt-2 hidden gap-2 md:grid">
+                <div className="text-sm leading-none">이름</div>
+                <div className="h-11" />
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
     </div>
   );
 }

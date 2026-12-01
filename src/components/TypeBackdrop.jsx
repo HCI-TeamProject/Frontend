@@ -2,6 +2,8 @@
 // streaming in alternate directions. Only `translate` animates, so the browser
 // paints the text once and slides it on the compositor: no JavaScript per frame
 // and no repaint. Motion stops for people who ask for reduced motion.
+// Colours and size come from CSS variables so a parent can restyle it:
+// --type-bg, --type-stroke, --type-opacity, --type-size.
 import React from 'react';
 import '@fontsource/rubik-mono-one';
 
@@ -33,7 +35,7 @@ const CSS = `
   display: flex;
   flex-direction: column;
   justify-content: center;
-  background: var(--background);
+  background: var(--type-bg, var(--background));
   pointer-events: none;
 }
 .type-backdrop-row {
@@ -41,11 +43,11 @@ const CSS = `
   width: max-content;
   white-space: pre;
   font-family: 'Rubik Mono One', sans-serif;
-  font-size: max(48px, min(12vh, 16vw));
+  font-size: var(--type-size, max(48px, min(12vh, 16vw)));
   line-height: 1.02;
   color: transparent;
-  -webkit-text-stroke: 1.4px var(--primary);
-  opacity: 0.45;
+  -webkit-text-stroke: 1.4px var(--type-stroke, var(--primary));
+  opacity: var(--type-opacity, 0.45);
   will-change: translate;
   animation: type-backdrop-flow var(--flow) linear infinite var(--direction);
 }
@@ -59,9 +61,9 @@ const CSS = `
 }
 `;
 
-export function TypeBackdrop() {
+export function TypeBackdrop({ className = '', style }) {
   return (
-    <div className="type-backdrop" aria-hidden="true">
+    <div className={`type-backdrop ${className}`} style={style} aria-hidden="true">
       <style>{CSS}</style>
       {/* The set repeats so tall, narrow screens are covered too; rows past
           the edges are clipped and never painted. */}
