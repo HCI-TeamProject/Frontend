@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { TYPES, today, dateLabel } from '../lib/constants.js';
 import { Icon, Avatar, Empty, Disclosure } from '../components/common.jsx';
+import { computeTeamQualitativeStats, loadTeamEvaluations } from '../lib/mvp.js';
 
 // What a bar covers, in words: one day, a week's first to last day, or a month.
 function periodLabel(start,unit){
@@ -50,10 +51,11 @@ function periodEnd(start,unit){
   return d.toLocaleDateString('sv-SE');
 }
 
-export function Timeline({timeline,stats,unit,setUnit,exclude,setExclude,openRecord,userId}){
+export function Timeline({teamId,records=[],evalVersion=0,timeline,stats,unit,setUnit,exclude,setExclude,openRecord,userId}){
   const [member,setMember]=useState(null);
   // The bar a person tapped: phones have no hover, so its details show under the chart.
   const [picked,setPicked]=useState(null);
+  const qualStats=useMemo(()=>computeTeamQualitativeStats(records,stats?.members||[],loadTeamEvaluations(teamId)),[records,stats?.members,teamId,evalVersion]);
   const buckets=timeline?.buckets||[];
   const max=Math.max(...buckets.map(b=>b.contributionCount),1);
   // The period today falls in. There is none when the team's last record is older than that.
@@ -148,23 +150,27 @@ export function Timeline({timeline,stats,unit,setUnit,exclude,setExclude,openRec
       <Card className="shadow-xs">
         <CardHeader>
           <CardTitle>팀원별 기여율</CardTitle>
-          <CardDescription>팀원을 누르면 참여한 기록을 볼 수 있어요.</CardDescription>
+          <CardDescription>정량 기여율과 기록별 익명 정성평가 합산 점수를 나란히 확인하세요.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           <label className="text-muted-foreground flex w-fit items-center gap-2 text-sm">
             <Checkbox checked={exclude} onCheckedChange={v=>setExclude(v===true)}/>검토 필요 기록 제외
           </label>
           <ul className="grid gap-0.5">
-            {stats?.members.map(m=>{const mine=m.userId===userId,on=member===m.userId;return <li key={m.userId}>
+            {stats?.members.map(m=>{const mine=m.userId===userId,on=member===m.userId,q=qualStats[String(m.userId)];return <li key={m.userId}>
               <button type="button" aria-pressed={on} onClick={()=>setMember(on?null:m.userId)}
                 className={cn('focus-visible:ring-ring/50 -mx-2 grid w-[calc(100%+1rem)] gap-2 rounded-md px-2 py-2 text-left outline-none transition-colors focus-visible:ring-2',on?'bg-primary-soft':'hover:bg-muted/50')}>
-                <span className="flex items-center gap-2 text-sm">
+                <span className="flex flex-wrap items-center gap-2 text-sm">
                   <Avatar name={m.name} small/>
                   <span className={cn('truncate',on&&'text-primary font-medium')}>{m.name}</span>
                   {mine&&<span className="text-primary text-xs font-medium">나</span>}
                   {!m.currentMember&&<span className="text-muted-foreground text-xs">이전 팀원</span>}
                   <span className="text-muted-foreground ml-auto text-xs tabular-nums">{m.contributionCount}개 기록</span>
+                  <span className="text-muted-foreground text-xs">정량</span>
                   <b className="w-14 text-right font-semibold tabular-nums">{m.percent.toFixed(1)}%</b>
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    {q?.evaluatedRecordCount>0?`정성 ${q.qualitativeTotalScore.toFixed(1)}점 (평균 ${q.qualitativeAverage.toFixed(1)}/5)`:'정성평가 없음'}
+                  </span>
                 </span>
                 <span className="bg-muted ml-8 block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
                   <span className="bg-primary animate-bar-fill block h-full origin-left rounded-full transition-[width] duration-500" style={{width:`${m.percent}%`}}/>
@@ -174,6 +180,7 @@ export function Timeline({timeline,stats,unit,setUnit,exclude,setExclude,openRec
           </ul>
           <Disclosure title="기여율은 어떻게 계산하나요?" className="bg-muted/60 text-muted-foreground rounded-lg px-3 py-2 text-xs leading-relaxed">
             <p className="pt-2">{stats?.formula}</p>
+            <p className="mt-1">정성평가 합산 점수는 참여한 각 기록에 등록된 5단계 익명 평가 평균을 기록별로 합산한 값이며, 정량 기여율과 나란히 표시됩니다.</p>
             <p className="mt-1">기록이 없으면 모두 0%예요. 점수는 기록을 이해하는 보조 지표이며, 기여의 가치를 전부 설명하지는 않아요.</p>
           </Disclosure>
         </CardContent>
