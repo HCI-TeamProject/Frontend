@@ -25,11 +25,9 @@ import {
 } from '../lib/mvp.js';
 
 export function QualitativeEvaluationCard({ detail: d, teamId, userId, isTeamMember = true, onEvaluationSaved }) {
-  const [evaluations, setEvaluations] = useState(() => loadRecordEvaluations(teamId, d.contributionId));
-  useEffect(() => {
-    setEvaluations(loadRecordEvaluations(teamId, d.contributionId));
-  }, [teamId, d.contributionId]);
-
+  const [evaluations, setEvaluations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const summary = summarizeEvaluations(evaluations, userId);
   const canEval = canEvaluateRecord(d, userId, isTeamMember);
   const [score, setScore] = useState(summary.myEvaluation ? String(summary.myEvaluation.score) : '');
@@ -38,15 +36,23 @@ export function QualitativeEvaluationCard({ detail: d, teamId, userId, isTeamMem
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const next = summarizeEvaluations(loadRecordEvaluations(teamId, d.contributionId), userId);
-    setScore(next.myEvaluation ? String(next.myEvaluation.score) : '');
-    setComment(next.myEvaluation?.comment || '');
-    setUsedOutput(Boolean(next.myEvaluation?.usedOutput));
-    setError('');
+    let active = true;
+    setLoading(true); setError(''); setEvaluations([]);
+    loadRecordEvaluations(teamId, d.contributionId).then(list => {
+      if (!active) return;
+      setEvaluations(list);
+      const next = summarizeEvaluations(list, userId);
+      setScore(next.myEvaluation ? String(next.myEvaluation.score) : '');
+      setComment(next.myEvaluation?.comment || '');
+      setUsedOutput(Boolean(next.myEvaluation?.usedOutput));
+    }).catch(e => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [teamId, d.contributionId, userId]);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+    if (saving || loading) return;
     setError('');
     if (!score) {
       setError('5단계 중 하나를 선택해주세요.');
@@ -56,7 +62,9 @@ export function QualitativeEvaluationCard({ detail: d, teamId, userId, isTeamMem
       setError('1인 기여 기록은 결과물을 사용한 팀원만 평가할 수 있어요.');
       return;
     }
-    const nextList = saveRecordEvaluation(teamId, d.contributionId, userId, {
+    setSaving(true);
+    try {
+    const nextList = await saveRecordEvaluation(teamId, d.contributionId, userId, {
       score: Number(score),
       comment,
       usedOutput: canEval.mode === 'CONSUMER' ? usedOutput : false,
@@ -64,6 +72,7 @@ export function QualitativeEvaluationCard({ detail: d, teamId, userId, isTeamMem
     setEvaluations(nextList);
     toast.success(summary.myEvaluation ? '익명 정성평가를 수정했어요.' : '익명 정성평가를 등록했어요.');
     onEvaluationSaved?.();
+    } catch(e) { setError(e.message); } finally { setSaving(false); }
   }
 
   return (
@@ -81,11 +90,11 @@ export function QualitativeEvaluationCard({ detail: d, teamId, userId, isTeamMem
             </Badge>
           )}
         </div>
-        <CardDescription>{canEval.reason}</CardDescription>
+        <CardDescription>{canEval.reason} 평가자 이름은 공개하지 않지만 소규모 팀에서는 내용으로 작성자를 추측할 수 있어요.</CardDescription>
       </CardHeader>
 
       <CardContent className="grid gap-4">
-        {summary.count > 0 ? (
+        {loading ? <p role="status">평가를 불러오는 중이에요.</p> : summary.count > 0 ? (
           <ul className="grid gap-2">
             {summary.anonymousReviews.map(rev => {
               const level = EVAL_LEVELS.find(l => l.score === rev.score);
@@ -113,6 +122,7 @@ export function QualitativeEvaluationCard({ detail: d, teamId, userId, isTeamMem
           <p className="text-sm text-muted-foreground">아직 등록된 정성평가가 없어요.</p>
         )}
 
+        {error && !canEval.allowed && <p role="alert">{error}</p>}
         <Separator />
 
         {canEval.allowed ? (
@@ -153,7 +163,7 @@ export function QualitativeEvaluationCard({ detail: d, teamId, userId, isTeamMem
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <div className="flex justify-end">
-              <Button type="submit" size="sm" className="cursor-pointer">
+              <Button type="submit" disabled={saving || loading} size="sm" className="cursor-pointer">
                 {summary.myEvaluation ? '내 평가 수정' : '익명 평가 등록'}
               </Button>
             </div>

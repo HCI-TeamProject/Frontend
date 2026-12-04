@@ -1,19 +1,24 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RecordDetail } from '../screens/RecordDetail.jsx';
 import { Timeline } from '../screens/Timeline.jsx';
 import {
-  appendRecordHistory,
-  buildEditDiff,
   canEvaluateRecord,
   computeTeamQualitativeStats,
-  saveRecordEvaluation,
 } from '../lib/mvp.js';
+
+import { api } from '../lib/api.js';
+vi.mock('../lib/api.js', () => ({ api: vi.fn() }));
 
 describe('MVP 기능 테스트 (정성평가 5단계, 팀플 합산 기여도, 기록 수정 내역)', () => {
   beforeEach(() => {
     localStorage.clear();
+    api.mockReset();
+    api.mockImplementation(async (path, options) => {
+      if (options?.method === 'PUT') return [{ evalId: 1, ...options.body, isMine: true }];
+      return path.includes('/contributions/') ? [] : {};
+    });
   });
 
   const multiParticipantDetail = {
@@ -54,6 +59,7 @@ describe('MVP 기능 테스트 (정성평가 5단계, 팀플 합산 기여도, �
       />
     );
 
+    await waitFor(() => expect(screen.getByRole('button', { name: '익명 평가 등록' })).toBeEnabled());
     const level4 = screen.getByRole('radio', { name: '4 · 우수' });
     fireEvent.click(level4);
     fireEvent.change(screen.getByPlaceholderText(/기여의 완성도나 협업/), {
@@ -100,6 +106,7 @@ describe('MVP 기능 테스트 (정성평가 5단계, 팀플 합산 기여도, �
       />
     );
 
+    await waitFor(() => expect(screen.getByRole('button', { name: '익명 평가 등록' })).toBeEnabled());
     fireEvent.click(screen.getByRole('radio', { name: '5 · 매우 우수' }));
     // Without checking "결과물을 실제로 사용했어요", submission is blocked
     await act(async () => {
@@ -115,9 +122,8 @@ describe('MVP 기능 테스트 (정성평가 5단계, 팀플 합산 기여도, �
     expect(screen.getByText('결과물 사용')).toBeInTheDocument();
   });
 
-  it('Timeline에서 정량 기여율과 기록별 정성평가 합산 점수를 나란히 표시한다', () => {
-    saveRecordEvaluation('team-1', 'rec-multi', 1, { score: 4, comment: '' });
-    saveRecordEvaluation('team-1', 'rec-multi', 2, { score: 5, comment: '' });
+  it('Timeline에서 정량 기여율과 기록별 정성평가 합산 점수를 나란히 표시한다', async () => {
+    api.mockResolvedValue({ 'rec-multi': [{ score: 4 }, { score: 5 }] });
 
     const records = [multiParticipantDetail];
     const stats = {
@@ -150,40 +156,26 @@ describe('MVP 기능 테스트 (정성평가 5단계, 팀플 합산 기여도, �
     );
 
     expect(screen.getAllByText('50.0%')).toHaveLength(2);
-    expect(screen.getAllByText('정성 4.5점 (평균 4.5/5)')).toHaveLength(2);
+    expect(await screen.findAllByText('정성 4.5점 (평균 4.5/5)')).toHaveLength(2);
   });
 
-  it('기록 수정 시 변경 내역을 생성하고 RecordDetail의 기록 수정 내역 카드에 표시한다', () => {
-    const diff = buildEditDiff(
-      multiParticipantDetail,
-      {
-        ...multiParticipantDetail,
-        title: '공동 API 설계 v2',
-        size: 'L',
-      },
-      { id: 1, name: '희준' },
-      [{ userId: 1, name: '희준' }, { userId: 2, name: '민지' }],
-      0
-    );
-    expect(diff).not.toBeNull();
-    expect(diff.changes.map(c => c.label)).toEqual(['제목', '작업 규모']);
-
-    appendRecordHistory('team-1', 'rec-multi', diff);
-
-    render(
-      <RecordDetail
-        detail={multiParticipantDetail}
-        teamId="team-1"
-        userId={1}
-        isTeamMember={true}
-        editable={true}
-        removable={true}
-      />
-    );
-
+  it('서버 수정 내역에서 작성자와 변경 전후 내용을 표시한다', async () => {
+    render(<RecordDetail detail={{...multiParticipantDetail, histories: [
+      {historyId: 1, editor: {name: '희준'}, changedAt: '2026-12-04T10:00:00', field: '제목', before: '공동 API 설계', after: '공동 API 설계 v2'},
+    ]}} teamId="team-1" userId={1} isTeamMember={true} />);
     expect(screen.getByText('기록 수정 내역')).toBeInTheDocument();
     expect(screen.getByText('공동 API 설계 v2')).toBeInTheDocument();
-    expect(screen.getAllByText('보통').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('큼')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '익명 평가 등록' })).toBeEnabled());
+  });
+
+  it('서버 저장 실패를 알리고 성공으로 표시하지 않는다', async () => {
+    const onSaved = vi.fn();
+    render(<RecordDetail detail={multiParticipantDetail} teamId="team-1" userId={1} isTeamMember={true} onEvaluationSaved={onSaved} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '익명 평가 등록' })).toBeEnabled());
+    api.mockRejectedValueOnce(new Error('저장 실패'));
+    fireEvent.click(screen.getByRole('radio', { name: '4 · 우수' }));
+    fireEvent.click(screen.getByRole('button', { name: '익명 평가 등록' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장 실패');
+    expect(onSaved).not.toHaveBeenCalled();
   });
 });

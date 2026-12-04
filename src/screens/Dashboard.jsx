@@ -12,7 +12,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TYPES, STATES, dateLabel } from '../lib/constants.js';
-import { computeTeamQualitativeStats, loadTeamEvaluations } from '../lib/mvp.js';
+import { useTeamEvaluations } from '../hooks/use-team-evaluations.js';
+import { computeTeamQualitativeStats } from '../lib/mvp.js';
 import { ATTENTION, needsAttention } from './Records.jsx';
 
 const DAY = 864e5;
@@ -161,9 +162,10 @@ function ContributionGrid({ records, extraWeeks = 0 }) {
 // my row is marked by the green "나" label, not by a different bar colour.
 // Members with no records still show, so a quiet teammate is visible too.
 function MemberContributions({ members, records, teamId, evalVersion = 0, userId, onOpen, onInvite }) {
+  const evaluations = useTeamEvaluations(teamId, evalVersion);
   const qualStats = useMemo(
-    () => computeTeamQualitativeStats(records, members, loadTeamEvaluations(teamId)),
-    [records, members, teamId, evalVersion]
+    () => computeTeamQualitativeStats(records, members, evaluations),
+    [records, members, evaluations]
   );
   const rows = members.map(m => {
     const theirs = records.filter(r => r.participants.some(p => p.userId === m.userId));

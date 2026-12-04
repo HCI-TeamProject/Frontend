@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { TYPES, today, dateLabel } from '../lib/constants.js';
 import { Icon, Avatar, Empty, Disclosure } from '../components/common.jsx';
-import { computeTeamQualitativeStats, loadTeamEvaluations } from '../lib/mvp.js';
+import { useTeamEvaluations } from '../hooks/use-team-evaluations.js';
+import { computeTeamQualitativeStats } from '../lib/mvp.js';
 
 // What a bar covers, in words: one day, a week's first to last day, or a month.
 function periodLabel(start,unit){
@@ -55,7 +56,8 @@ export function Timeline({teamId,records=[],evalVersion=0,timeline,stats,unit,se
   const [member,setMember]=useState(null);
   // The bar a person tapped: phones have no hover, so its details show under the chart.
   const [picked,setPicked]=useState(null);
-  const qualStats=useMemo(()=>computeTeamQualitativeStats(records,stats?.members||[],loadTeamEvaluations(teamId)),[records,stats?.members,teamId,evalVersion]);
+  const evaluations = useTeamEvaluations(teamId, evalVersion);
+  const qualStats=useMemo(()=>computeTeamQualitativeStats(exclude ? records.filter(r=>r.status!=='NEEDS_REVIEW') : records,stats?.members||[],evaluations),[records,stats?.members,evaluations,exclude]);
   const buckets=timeline?.buckets||[];
   const max=Math.max(...buckets.map(b=>b.contributionCount),1);
   // The period today falls in. There is none when the team's last record is older than that.

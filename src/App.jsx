@@ -10,7 +10,6 @@ import { AppSidebar } from './components/AppSidebar.jsx';
 import { MobileMenu, ScreenSwitcher } from './components/MobileNav.jsx';
 import { today } from './lib/constants.js';
 import { confirmAction, api, getToken, setToken } from './lib/api.js';
-import { appendRecordHistory, buildEditDiff } from './lib/mvp.js';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { Empty, PageSkeleton, ConfirmDialog } from './components/common.jsx';
@@ -136,7 +135,7 @@ export function App(){
       teams={teams} teamId={teamId} onSelectTeam={selectTeam} onNewTeam={()=>setModal('team')}/>}
     {modal==='team'&&<TeamModal busy={busy} onClose={()=>setModal(null)} onSubmit={(body,join)=>run(async()=>{const t=await api(join?'/teams/join':'/teams',{method:'POST',body});await loadTeams(t.teamId);setView('overview')},join?'팀에 참여했어요.':'새 팀을 만들었어요.')}/>}
     {modal==='editTeam'&&<TeamModal existing={team} busy={busy} onClose={()=>setModal(null)} onSubmit={body=>run(async()=>{await api(`/teams/${teamId}`,{method:'PUT',body});await refresh();await loadTeams()},'팀 정보를 저장했어요.')}/>}
-    {(modal==='record'||modal==='new')&&<RecordEditor team={team} current={modal==='record'?detail:null} user={user} busy={busy} onClose={()=>setModal(null)} onSave={(values,files)=>run(async()=>{const evidences=[...(values.evidences||[])];for(const file of files){const form=new FormData();form.append('file',file);evidences.push(await api(`/teams/${teamId}/files`,{method:'POST',body:form}))}if(modal==='record'){const diff=buildEditDiff(detail,{...values,evidences},user,team?.members||[],files.length);setDetail(await api(prefix+`/${detail.contributionId}`,{method:'PUT',body:{...values,evidences}}));appendRecordHistory(teamId,detail.contributionId,diff)}else await api(prefix,{method:'POST',body:{...values,evidences}});await refresh()},modal==='record'?'기록을 수정했어요.':'새로운 기여를 기록했어요.')}/>}
+    {(modal==='record'||modal==='new')&&<RecordEditor team={team} current={modal==='record'?detail:null} user={user} busy={busy} onClose={()=>setModal(null)} onSave={(values,files)=>run(async()=>{const evidences=[...(values.evidences||[])];for(const file of files){const form=new FormData();form.append('file',file);evidences.push(await api(`/teams/${teamId}/files`,{method:'POST',body:form}))}if(modal==='record'){setDetail(await api(prefix+`/${detail.contributionId}`,{method:'PUT',body:{...values,evidences}}))}else await api(prefix,{method:'POST',body:{...values,evidences}});await refresh()},modal==='record'?'기록을 수정했어요.':'새로운 기여를 기록했어요.')}/>}
     {confirmation&&<ConfirmDialog message={confirmation.message} label={confirmation.label} danger={confirmation.danger} onAnswer={answer=>{confirmation.resolve(answer);setConfirmation(null)}}/>}{toaster} {busy&&<div className="bg-primary fixed inset-x-0 top-0 z-[200] h-0.5 animate-pulse" role="progressbar" aria-label="처리 중"/>}
   </SidebarProvider>
 }

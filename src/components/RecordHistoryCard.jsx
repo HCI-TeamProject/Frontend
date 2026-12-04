@@ -1,17 +1,15 @@
-// [디자인 수정 가이드]
-// 이 파일은 기록 상세 페이지의 '기록 수정 내역' UI만 담당합니다.
-// - 수정 이력 생성(diff) 및 저장 로직은 `src/lib/mvp.js`의 `buildEditDiff`, `loadRecordHistory`에 분리되어 있습니다.
-// - `history` 배열([{ historyId, editedBy, editedAt, changes: [{ field, label, before, after }] }])을
-//   사용해 타임라인, 아코디언, 모달 등 원하는 레이아웃으로 자유롭게 교체하세요.
 import React from 'react';
 import { History } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { timeLabel } from '../lib/constants.js';
-import { loadRecordHistory } from '../lib/mvp.js';
+
 
 export function RecordHistoryCard({ detail: d, teamId }) {
-  // Backend may include `d.history` in the future; otherwise read MVP local history.
-  const history = d.history || loadRecordHistory(teamId, d.contributionId);
+  // The server captures changes and supplies the shared audit trail.
+  const history = (d.histories || []).map(h => ({
+    historyId: h.historyId, editedBy: h.editor, editedAt: h.changedAt,
+    changes: [{field:h.field || h.action, label:h.field || h.actionLabel, before:h.before ?? '(없음)', after:h.after ?? '(없음)'}],
+  })).sort((a,b) => b.historyId - a.historyId);
 
   return (
     <Card className="gap-4" data-slot="record-history">
