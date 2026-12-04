@@ -76,7 +76,7 @@ export function MobileMenu({ user, onOpenSettings, onLogout, teams, teamId, onSe
                 <span className="truncate text-sm text-muted-foreground">{user?.email}</span>
               </div>
             </div>
-            <Button variant="outline" size="sm" className="w-full" onClick={go(onOpenSettings)}><UserRoundCog />계정 설정</Button>
+            <Button variant="outline" size="sm" className="w-full cursor-pointer" onClick={go(onOpenSettings)}><UserRoundCog />계정 설정</Button>
           </section>
 
           <Separator />
@@ -112,7 +112,7 @@ export function MobileMenu({ user, onOpenSettings, onLogout, teams, teamId, onSe
           <Separator className="mt-3" />
           <div className="px-2 pt-2">
             <button type="button" onClick={go(onLogout)}
-              className="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-[15px] text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring/50">
+              className="flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2.5 text-left text-[15px] text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring/50">
               <span className="inline-flex size-8 items-center justify-center"><LogOut className="size-4" /></span>
               로그아웃
             </button>

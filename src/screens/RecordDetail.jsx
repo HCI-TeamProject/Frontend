@@ -17,6 +17,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { TYPES, STATES, SIZES, fullDateLabel, timeLabel } from '../lib/constants.js';
 import { Collapsing, Reveal, useFresh, useLingering } from '../components/common.jsx';
+import { QualitativeEvaluationCard } from '../components/QualitativeEvaluationCard.jsx';
+import { RecordHistoryCard } from '../components/RecordHistoryCard.jsx';
 
 const isProcess = type => TYPES[type]?.[2] === 'PROCESS';
 const STATUS_STYLE = {
@@ -189,7 +191,7 @@ function CommentsSection({ d, busy, editable, onComment, onResolve }) {
   );
 }
 
-export function RecordDetail({ detail: d, userId, busy, editable, removable, onEdit, onDelete, onComment, onResolve, onRemoveEvidence, onAddEvidence, onDownload }) {
+export function RecordDetail({ detail: d, teamId, userId, isTeamMember = true, busy, editable, removable, onEdit, onDelete, onComment, onResolve, onRemoveEvidence, onAddEvidence, onDownload, onEvaluationSaved }) {
   const TypeIcon = TYPES[d.type]?.[1] || FileText;
   const date = fullDateLabel(d.workDate);
   return (
@@ -222,6 +224,8 @@ export function RecordDetail({ detail: d, userId, busy, editable, removable, onE
           </Card>
           <EvidenceSection d={d} busy={busy} editable={editable} onRemoveEvidence={onRemoveEvidence} onAddEvidence={onAddEvidence} onDownload={onDownload} />
           <CommentsSection d={d} busy={busy} editable={editable} onComment={onComment} onResolve={onResolve} />
+          <QualitativeEvaluationCard detail={d} teamId={teamId} userId={userId} isTeamMember={isTeamMember} onEvaluationSaved={onEvaluationSaved} />
+          <RecordHistoryCard detail={d} teamId={teamId} />
         </div>
 
         <aside className="grid min-w-0 grid-cols-1 gap-6">
