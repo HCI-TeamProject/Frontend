@@ -160,7 +160,35 @@ describe('MVP 기능 테스트 (정성평가 5단계, 팀플 합산 기여도, �
     );
 
     expect(screen.getAllByText('50.0%')).toHaveLength(2);
-    expect(await screen.findAllByText('정성 4.5 · 1건')).toHaveLength(2);
+    // The rating sits on the line under the name, after the record count.
+    expect(await screen.findAllByText('1개 기록 · 정성 4.5 · 1건')).toHaveLength(2);
+  });
+
+  it('Timeline에서 고른 팀원은 기록 화면에 다녀와도 그대로 선택돼 있다', async () => {
+    const stats = {
+      formula: '규모 × 지분',
+      members: [
+        { userId: 1, name: '희준', currentMember: true, contributionCount: 1, percent: 50, items: [{ contributionId: 'rec-multi', title: '공동 API 설계', type: 'DEVELOPMENT', share: 50 }] },
+        { userId: 2, name: '민지', currentMember: true, contributionCount: 1, percent: 50, items: [] },
+      ],
+    };
+    // Holds the pick the way App does; opening a record unmounts Timeline.
+    function Host() {
+      const [member, setMember] = React.useState(null);
+      const [onRecord, setOnRecord] = React.useState(false);
+      return onRecord
+        ? <button type="button" onClick={() => setOnRecord(false)}>활동 흐름으로</button>
+        : <Timeline teamId="team-1" userId={1} records={[]} timeline={{ buckets: [] }} stats={stats} unit="WEEK" setUnit={vi.fn()}
+            exclude={false} setExclude={vi.fn()} member={member} setMember={setMember} openRecord={() => setOnRecord(true)} />;
+    }
+    render(<Host />);
+
+    fireEvent.click(screen.getByRole('button', { name: /희준/ }));
+    fireEvent.click(screen.getByRole('button', { name: /공동 API 설계/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '활동 흐름으로' }));
+
+    expect(screen.getByRole('button', { name: /희준/, pressed: true })).toBeInTheDocument();
+    expect(screen.getByText('희준 님의 기여')).toBeInTheDocument();
   });
 
   it('서버 수정 내역에서 작성자와 변경 전후 내용을 표시한다', async () => {
