@@ -50,9 +50,9 @@ function AccountMenu({ user, onOpenSettings, onLogout }) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onOpenSettings}><UserRoundCog /> 계정 설정</DropdownMenuItem>
+            <DropdownMenuItem className="cursor-pointer" onClick={onOpenSettings}><UserRoundCog /> 계정 설정</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={onLogout}><LogOut /> 로그아웃</DropdownMenuItem>
+            <DropdownMenuItem className="cursor-pointer" variant="destructive" onClick={onLogout}><LogOut /> 로그아웃</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

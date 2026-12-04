@@ -12,6 +12,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TYPES, STATES, dateLabel } from '../lib/constants.js';
+import { computeTeamQualitativeStats, loadTeamEvaluations } from '../lib/mvp.js';
 import { ATTENTION, needsAttention } from './Records.jsx';
 
 const DAY = 864e5;
@@ -159,11 +160,16 @@ function ContributionGrid({ records, extraWeeks = 0 }) {
 // Every row uses the same two greens so the process/result split reads clearly;
 // my row is marked by the green "나" label, not by a different bar colour.
 // Members with no records still show, so a quiet teammate is visible too.
-function MemberContributions({ members, records, userId, onOpen, onInvite }) {
+function MemberContributions({ members, records, teamId, evalVersion = 0, userId, onOpen, onInvite }) {
+  const qualStats = useMemo(
+    () => computeTeamQualitativeStats(records, members, loadTeamEvaluations(teamId)),
+    [records, members, teamId, evalVersion]
+  );
   const rows = members.map(m => {
     const theirs = records.filter(r => r.participants.some(p => p.userId === m.userId));
     const process = theirs.filter(isProcess).length;
-    return { ...m, process, result: theirs.length - process, total: theirs.length };
+    const qual = qualStats[String(m.userId)];
+    return { ...m, process, result: theirs.length - process, total: theirs.length, qual };
   }).sort((a, b) => b.total - a.total);
   const max = Math.max(1, ...rows.map(r => r.total));
   // How evenly the team takes part: a member with no records comes first,
@@ -215,7 +221,12 @@ function MemberContributions({ members, records, userId, onOpen, onInvite }) {
                   <span className="bg-primary/35 h-full transition-[width] duration-500" style={{ width: `${(m.result / max) * 100}%` }} />
                 </span>
               </span>
-              <span className="w-8 text-right tabular-nums">{m.total}건</span>
+              <span className="flex items-center justify-end gap-2 text-right tabular-nums">
+                {m.qual?.evaluatedRecordCount > 0 && (
+                  <span className="text-xs text-muted-foreground">정성 {m.qual.qualitativeTotalScore.toFixed(1)}점</span>
+                )}
+                <span className="w-8">{m.total}건</span>
+              </span>
               </button>
             </li>
           ))}
@@ -326,7 +337,7 @@ function RecordsTable({ rows, onOpen }) {
   );
 }
 
-export function Dashboard({ team, user, records, navigate, setFilters, openRecord }) {
+export function Dashboard({ team, teamId, evalVersion = 0, user, records, navigate, setFilters, openRecord }) {
   const showRecords = filter => { navigate('records'); if (filter) setFilters(f => ({ ...f, ...filter })); };
   const attention = records.filter(needsAttention);
   const process = records.filter(isProcess);
@@ -364,7 +375,7 @@ export function Dashboard({ team, user, records, navigate, setFilters, openRecor
           its own row with dashed future weeks instead of leaving it empty. */}
       <div ref={rowRef} className="grid gap-6" style={{ gridTemplateColumns: sideBySide ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)' }}>
         <ContributionGrid records={records} extraWeeks={extraWeeks} />
-        {team && <MemberContributions members={team.members} records={records} userId={user?.id}
+        {team && <MemberContributions members={team.members} records={records} teamId={teamId} evalVersion={evalVersion} userId={user?.id}
           onOpen={id => showRecords({ person: String(id) })} onInvite={() => navigate('members')} />}
       </div>
 
