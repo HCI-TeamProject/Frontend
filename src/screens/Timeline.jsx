@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { TYPES, today, dateLabel } from '../lib/constants.js';
 import { Icon, Avatar, Empty, Disclosure } from '../components/common.jsx';
 import { useTeamEvaluations } from '../hooks/use-team-evaluations.js';
-import { computeTeamQualitativeStats } from '../lib/mvp.js';
+import { computeTeamQualitativeStats, qualitativeLabel } from '../lib/mvp.js';
 
 // What a bar covers, in words: one day, a week's first to last day, or a month.
 function periodLabel(start,unit){
@@ -152,7 +152,7 @@ export function Timeline({teamId,records=[],evalVersion=0,timeline,stats,unit,se
       <Card className="shadow-xs">
         <CardHeader>
           <CardTitle>팀원별 기여율</CardTitle>
-          <CardDescription>정량 기여율과 기록별 익명 정성평가 합산 점수를 나란히 확인하세요.</CardDescription>
+          <CardDescription>정량 기여율과 익명 별점 평균을 나란히 확인하세요.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           <label className="text-muted-foreground flex w-fit items-center gap-2 text-sm">
@@ -171,7 +171,7 @@ export function Timeline({teamId,records=[],evalVersion=0,timeline,stats,unit,se
                   <span className="text-muted-foreground text-xs">정량</span>
                   <b className="w-14 text-right font-semibold tabular-nums">{m.percent.toFixed(1)}%</b>
                   <span className="text-muted-foreground text-xs tabular-nums">
-                    {q?.evaluatedRecordCount>0?`정성 ${q.qualitativeTotalScore.toFixed(1)}점 (평균 ${q.qualitativeAverage.toFixed(1)}/5)`:'정성평가 없음'}
+                    {qualitativeLabel(q)||'정성평가 없음'}
                   </span>
                 </span>
                 <span className="bg-muted ml-8 block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
@@ -182,7 +182,7 @@ export function Timeline({teamId,records=[],evalVersion=0,timeline,stats,unit,se
           </ul>
           <Disclosure title="기여율은 어떻게 계산하나요?" className="bg-muted/60 text-muted-foreground rounded-lg px-3 py-2 text-xs leading-relaxed">
             <p className="pt-2">{stats?.formula}</p>
-            <p className="mt-1">정성평가 합산 점수는 참여한 각 기록에 등록된 5단계 익명 평가 평균을 기록별로 합산한 값이며, 정량 기여율과 나란히 표시됩니다.</p>
+            <p className="mt-1">정성은 참여한 기록들이 받은 익명 별점의 평균이에요. 0.5 단위로 보여주고, 옆의 건수는 별점을 받은 기록 수예요.</p>
             <p className="mt-1">기록이 없으면 모두 0%예요. 점수는 기록을 이해하는 보조 지표이며, 기여의 가치를 전부 설명하지는 않아요.</p>
           </Disclosure>
         </CardContent>

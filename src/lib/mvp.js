@@ -65,6 +65,9 @@ export function saveRecordEvaluation(teamId, contributionId, userId, { score, co
   });
 }
 
+// Other people's individual ratings and comments appear only from this many ratings on.
+export const MIN_REVIEWS_SHOWN = 3;
+
 export function summarizeEvaluations(evaluations = [], currentUserId) {
   const count = evaluations.length;
   const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -85,7 +88,7 @@ export function summarizeEvaluations(evaluations = [], currentUserId) {
       score: s,
       comment: ev.comment || '',
       usedOutput: Boolean(ev.usedOutput),
-      updatedAt: ev.updatedAt,
+      // No timestamp: in a small team, when someone rated is a clue to who rated.
       isMine,
     };
   });
@@ -131,11 +134,30 @@ export function computeTeamQualitativeStats(records = [], members = [], teamEval
   }
 
   for (const entry of Object.values(byMember)) {
-    entry.qualitativeTotalScore = Number(entry.qualitativeTotalScore.toFixed(1));
     entry.qualitativeAverage = entry.evaluatedRecordCount
       ? Number((entry.qualitativeTotalScore / entry.evaluatedRecordCount).toFixed(1))
       : 0;
+    entry.qualitativeTotalScore = Number(entry.qualitativeTotalScore.toFixed(1));
   }
 
   return byMember;
+}
+
+/**
+ * What to show for a member's qualitative result. The average says how well
+ * their records were rated; the record count says how much it rests on. A sum
+ * would mostly count records again, which the quantitative share already does.
+ */
+export function qualitativeLabel(stat) {
+  if (!stat?.evaluatedRecordCount) return null;
+  return `정성 ${formatAverage(stat.qualitativeAverage)} · ${stat.evaluatedRecordCount}건`;
+}
+
+/**
+ * Averages are shown in steps of 0.5. An exact average lets someone work out a
+ * new rating from how the number moved (yesterday 3 × 4.0, today 4 × 3.5, so
+ * the new one is 2); in steps of 0.5 one more rating often leaves it unchanged.
+ */
+export function formatAverage(value) {
+  return (Math.round(Number(value || 0) * 2) / 2).toFixed(1);
 }
