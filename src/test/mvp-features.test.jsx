@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { RecordDetail } from '../screens/RecordDetail.jsx';
 import { Timeline } from '../screens/Timeline.jsx';
 import {
@@ -8,6 +8,7 @@ import {
   computeTeamQualitativeStats,
 } from '../lib/mvp.js';
 
+import { fullDateLabel } from '../lib/constants.js';
 import { api } from '../lib/api.js';
 vi.mock('../lib/api.js', () => ({ api: vi.fn() }));
 
@@ -165,6 +166,43 @@ describe('MVP 기능 테스트 (정성평가 5단계, 팀플 합산 기여도, �
     ]}} teamId="team-1" userId={1} isTeamMember={true} />);
     expect(screen.getByText('기록 수정 내역')).toBeInTheDocument();
     expect(screen.getByText('공동 API 설계 v2')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '익명 평가 등록' })).toBeEnabled());
+  });
+
+  it('비어 있던 항목이나 지운 항목은 수정 내역에 (없음)으로 표시한다', async () => {
+    render(<RecordDetail detail={{...multiParticipantDetail, histories: [
+      {historyId: 1, editor: {name: '희준'}, changedAt: '2026-12-04T10:00:00', field: '설명', before: '', after: '새 설명'},
+      {historyId: 2, editor: {name: '희준'}, changedAt: '2026-12-04T11:00:00', field: '역할', before: '발표', after: null},
+    ]}} teamId="team-1" userId={1} isTeamMember={true} />);
+    const card = screen.getByText('기록 수정 내역').closest('[data-slot="record-history"]');
+    expect(within(card).getAllByText('(없음)')).toHaveLength(2);
+    expect(within(card).getByText('새 설명')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '익명 평가 등록' })).toBeEnabled());
+  });
+
+  it('기록 정보에 마지막으로 기록을 고친 날을 보여주고 평가 시각은 쓰지 않는다', async () => {
+    render(<RecordDetail detail={{...multiParticipantDetail, histories: [
+      {historyId: 3, action: 'RATING_CREATED', changedAt: '2026-12-09T09:00:00'},
+      {historyId: 2, action: 'EVIDENCE_ADDED', editor: {name: '희준'}, changedAt: '2026-12-05T15:30:00', field: '근거', before: null, after: '회의록'},
+      {historyId: 1, action: 'UPDATED', editor: {name: '희준'}, changedAt: '2026-12-04T10:00:00', field: '제목', before: 'a', after: 'b'},
+    ]}} teamId="team-1" userId={1} isTeamMember={true} />);
+    const label = screen.getByText('수정한 날');
+    expect(label.nextElementSibling).toHaveTextContent(fullDateLabel('2026-12-05'));
+    await waitFor(() => expect(screen.getByRole('button', { name: '익명 평가 등록' })).toBeEnabled());
+  });
+
+  it('한 번도 고치지 않은 기록에는 수정한 날을 보여주지 않는다', async () => {
+    render(<RecordDetail detail={{...multiParticipantDetail, histories: [
+      {historyId: 1, action: 'CREATED', changedAt: '2026-12-04T10:00:00'},
+    ]}} teamId="team-1" userId={1} isTeamMember={true} />);
+    expect(screen.getByText('작업한 날')).toBeInTheDocument();
+    expect(screen.queryByText('수정한 날')).not.toBeInTheDocument();
+    // Creation is its own line, not a counted edit.
+    const card = screen.getByText('기록 수정 내역').closest('[data-slot="record-history"]');
+    expect(within(card).getByText('0')).toBeInTheDocument();
+    expect(within(card).getByText('아직 수정된 내역이 없어요.')).toBeInTheDocument();
+    expect(within(card).getByText(/에 기록을 만들었어요\./)).toBeInTheDocument();
+    expect(within(card).queryByText('(없음)')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: '익명 평가 등록' })).toBeEnabled());
   });
 
