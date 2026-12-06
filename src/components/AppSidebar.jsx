@@ -9,7 +9,7 @@ import React from 'react';
 import { ChevronsUpDown, LogOut, NotebookPen, PanelLeftClose, PanelLeftOpen, UserRoundCog } from 'lucide-react';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader,
-  SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar,
+  SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarSeparator, useSidebar,
 } from '@/components/ui/sidebar';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -88,6 +88,8 @@ export function AppSidebar({ menu, view, onNavigate, reviewCount, user, onLogout
       <SidebarHeader>
         <AccountMenu user={user} onOpenSettings={() => go('account')} onLogout={onLogout} />
       </SidebarHeader>
+      {/* Sets who I am apart from what I do: the add button and the menu. */}
+      <SidebarSeparator />
       <SidebarContent>
         {/* Round on the icon rail, like the add button on phones, so it doesn't read
             as a second Moa mark right under the square logo. */}

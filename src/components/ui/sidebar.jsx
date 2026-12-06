@@ -360,7 +360,9 @@ function SidebarSeparator({
     <Separator
       data-slot="sidebar-separator"
       data-sidebar="separator"
-      className={cn("mx-2 w-auto bg-sidebar-border", className)}
+      // Separator sets w-full for horizontal lines; override it there too, or the
+      // side margins push the line past the sidebar's edge.
+      className={cn("mx-2 w-auto bg-sidebar-border data-[orientation=horizontal]:w-auto", className)}
       {...props}
     />
   )
