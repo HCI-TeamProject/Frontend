@@ -1,11 +1,12 @@
 // App sidebar. Each part has one job, the way Vercel splits it:
 // - top: who I am (Moa + my name), opening account settings and logout,
+// - the screen's one main action, "기여 기록 남기기" (filled green),
 // - menu: which screen I'm on.
 // Which team I'm looking at lives in the header (TeamSwitcher), not here.
 // - bottom: the button that folds it to an icon rail and back.
 // On phones the bottom "메뉴" sheet stands in for it.
 import React from 'react';
-import { ChevronsUpDown, LogOut, PanelLeftClose, PanelLeftOpen, UserRoundCog } from 'lucide-react';
+import { ChevronsUpDown, LogOut, NotebookPen, PanelLeftClose, PanelLeftOpen, UserRoundCog } from 'lucide-react';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar,
@@ -77,16 +78,31 @@ function SidebarToggle() {
   );
 }
 
-export function AppSidebar({ menu, view, onNavigate, reviewCount, user, onLogout }) {
+export function AppSidebar({ menu, view, onNavigate, reviewCount, user, onLogout, onNewRecord }) {
   const { isMobile, setOpenMobile, setOpen } = useSidebar();
   // Below lg the opened sidebar floats over the page, so picking a screen closes it.
-  const go = v => { onNavigate(v); if (isMobile) setOpenMobile(false); else if (window.innerWidth < 1024) setOpen(false); };
+  const close = () => { if (isMobile) setOpenMobile(false); else if (window.innerWidth < 1024) setOpen(false); };
+  const go = v => { onNavigate(v); close(); };
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <AccountMenu user={user} onOpenSettings={() => go('account')} onLogout={onLogout} />
       </SidebarHeader>
       <SidebarContent>
+        {/* Round on the icon rail, like the add button on phones, so it doesn't read
+            as a second Moa mark right under the square logo. */}
+        {onNewRecord && (
+          <SidebarGroup className="pb-0">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton tooltip="기여 기록 남기기" onClick={() => { close(); onNewRecord(); }}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground justify-center font-medium shadow-xs group-data-[collapsible=icon]:justify-start group-data-[collapsible=icon]:rounded-full">
+                  <NotebookPen strokeWidth={1.75} /> <span>기여 기록 남기기</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+        )}
         <SidebarGroup>
           <SidebarGroupLabel>메뉴</SidebarGroupLabel>
           <SidebarMenu>
