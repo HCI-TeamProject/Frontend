@@ -102,12 +102,13 @@ export function App(){
         {/* Above the title (sm up): the team, and on a record page the screen it was
             opened from. The page's own name is the title right below, so it is not repeated.
             Account settings belongs to the person, not a team, so it has none. */}
-        {view!=='account'&&<Breadcrumb className="-ml-2 mb-2 hidden min-w-0 sm:block"><BreadcrumbList className="flex-nowrap">
+        {/* Quieter than the title: small, muted, no weight; it only darkens on hover. */}
+        {view!=='account'&&<Breadcrumb className="-ml-1.5 mb-4 hidden min-w-0 sm:block"><BreadcrumbList className="flex-nowrap gap-1 text-[13px] sm:gap-1.5">
           <BreadcrumbItem className="min-w-0"><TeamSwitcher teams={teams} teamId={teamId} team={team}
             onSelectTeam={selectTeam} onNewTeam={()=>setModal('team')}/></BreadcrumbItem>
           {view==='record'&&<>
-            <BreadcrumbSeparator/>
-            <BreadcrumbItem><BreadcrumbLink asChild><button type="button" onClick={()=>navigate(backTo[0])}>{backTo[2]}</button></BreadcrumbLink></BreadcrumbItem>
+            <BreadcrumbSeparator className="opacity-60 [&>svg]:size-3"/>
+            <BreadcrumbItem><BreadcrumbLink asChild><button type="button" className="rounded-md px-1.5 py-0.5 hover:bg-accent" onClick={()=>navigate(backTo[0])}>{backTo[2]}</button></BreadcrumbLink></BreadcrumbItem>
           </>}
         </BreadcrumbList></Breadcrumb>}
       {/* Keyed by screen, so moving between screens fades the new one in. */}

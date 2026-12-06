@@ -2,7 +2,7 @@
 // - top: who I am (Moa + my name), opening account settings and logout,
 // - the screen's one main action, "기여 기록 남기기" (filled green),
 // - menu: which screen I'm on.
-// Which team I'm looking at lives in the header (TeamSwitcher), not here.
+// Which team I'm looking at lives in the breadcrumb above the title (TeamSwitcher), not here.
 // - bottom: the button that folds it to an icon rail and back.
 // On phones the bottom "메뉴" sheet stands in for it.
 import React from 'react';
