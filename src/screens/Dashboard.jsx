@@ -4,7 +4,8 @@
 // Moa's idea that process counts as much as results shows up as the process
 // card, the process/result split in each day's tooltip, and the table tabs.
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, Paperclip, MessageCircle, UserPlus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Paperclip, MessageCircle, UserPlus } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -82,8 +83,28 @@ function pastWeeks(records) {
 const CELL = 16, GAP = 3, LABEL = 20, CARD_X = 48 + 2, MEMBER_MIN = 352, ROW_GAP = 24;
 const gridCardWidth = weeks => CARD_X + LABEL + weeks * (CELL + GAP);
 
+// Three numbers under the grid that say what its pattern means. They also fill
+// the card when it is stretched beside a tall member card. `weeks` is the grid's
+// weeks (oldest first, each Monday to Sunday) and `past` how many of them are
+// not future padding.
+export function summarizeWeeks(weeks, past) {
+  const shown = weeks.slice(0, past);
+  const days = shown.flat().filter(d => !d.future);
+  const activeDays = days.filter(d => d.total > 0).length;
+  // Weeks in a row with at least one record, ending this week; a quiet week in
+  // progress does not break the streak until it is over.
+  const weekTotals = shown.map(w => w.reduce((n, d) => n + d.total, 0));
+  let i = weekTotals.length - 1;
+  if (i >= 0 && weekTotals[i] === 0) i -= 1;
+  let streak = 0;
+  for (; i >= 0 && weekTotals[i] > 0; i -= 1) streak += 1;
+  const byWeekday = WEEKDAYS.map((_, d) => shown.reduce((n, w) => n + (w[d]?.total || 0), 0));
+  const top = Math.max(...byWeekday);
+  return { activeDays, totalDays: days.length, streak, busiest: top > 0 ? WEEKDAYS[byWeekday.indexOf(top)] : '' };
+}
+
 export function ContributionGrid({ records, extraWeeks = 0 }) {
-  const { weeks, max, activeDays, past } = useMemo(() => {
+  const { weeks, max, activeDays, past, summary } = useMemo(() => {
     const byDay = {};
     for (const r of records) {
       const day = (byDay[r.workDate] ||= { process: 0, result: 0 });
@@ -102,7 +123,7 @@ export function ContributionGrid({ records, extraWeeks = 0 }) {
       });
     });
     const max = Math.max(1, ...weeks.flat().map(d => d.total));
-    return { weeks, max, activeDays: Object.keys(byDay).length, past };
+    return { weeks, max, activeDays: Object.keys(byDay).length, past, summary: summarizeWeeks(weeks, past) };
   }, [records, extraWeeks]);
 
   return (
@@ -148,11 +169,17 @@ export function ContributionGrid({ records, extraWeeks = 0 }) {
             ))}
           </div>
         </TooltipProvider>
-        {/* Pinned to the bottom so a card stretched to the member card's height
-            keeps its legend near the edge rather than floating mid-card. */}
-        <div className="mt-auto flex items-center gap-1 pt-3 text-[11px] text-muted-foreground" aria-hidden="true">
+        <div className="flex items-center gap-1 pt-3 text-[11px] text-muted-foreground" aria-hidden="true">
           적음{LEVELS.map(c => <span key={c} className={`size-3.5 rounded-[3px] ${c}`} />)}많음
         </div>
+        {/* Pinned to the bottom, so a card stretched to the member card's height
+            ends in numbers rather than in empty space; the spacer keeps a gap when it is not. */}
+        <div className="min-h-5 flex-1" />
+        <dl className="grid grid-cols-3 gap-3 border-t pt-4 [&_dd]:mt-1 [&_dd]:text-base [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
+          <div><dt>기록한 날</dt><dd>{summary.activeDays}<span className="ml-0.5 text-xs font-normal text-muted-foreground">/ {summary.totalDays}일</span></dd></div>
+          <div><dt>연속 기록</dt><dd>{summary.streak}주</dd></div>
+          <div><dt>활발한 요일</dt><dd>{summary.busiest ? `${summary.busiest}요일` : '—'}</dd></div>
+        </dl>
       </CardContent>
     </Card>
   );
@@ -160,7 +187,34 @@ export function ContributionGrid({ records, extraWeeks = 0 }) {
 
 // Use one colour for the full contribution share. Process/output counts are
 // separate text, so output-heavy design work never looks less important.
-export function MemberContributions({ members, records, teamId, evalVersion = 0, userId, onOpen, onInvite }) {
+// `fit`: beside the date card, the date card sets the row's height and this card
+// fills it, its list scrolling inside instead of stretching the row (and leaving
+// the date card half empty). Edges fade where there is more to scroll, and a
+// "팀원 N명 더" pill at the bottom counts who is out of view and scrolls to them.
+export function MemberContributions({ members, records, teamId, evalVersion = 0, userId, onOpen, onInvite, fit = false }) {
+  const listRef = useRef(null);
+  const [scroll, setScroll] = useState({ above: false, below: 0 });
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!fit || !el) { setScroll({ above: false, below: 0 }); return; }
+    const check = () => {
+      const bottom = el.getBoundingClientRect().bottom;
+      // A row counts as hidden once less than half of it shows.
+      const below = [...el.querySelectorAll('li')].filter(li => {
+        const r = li.getBoundingClientRect();
+        return r.top + r.height / 2 > bottom;
+      }).length;
+      const above = el.scrollTop > 1;
+      setScroll(s => (s.above === above && s.below === below ? s : { above, below }));
+    };
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check);
+    ro?.observe(el);
+    if (el.firstElementChild) ro?.observe(el.firstElementChild);
+    return () => { el.removeEventListener('scroll', check); ro?.disconnect(); };
+  }, [fit, members.length]);
+  const more = scroll.below > 0;
   const evaluations = useTeamEvaluations(teamId, evalVersion);
   const qualStats = useMemo(
     () => computeTeamQualitativeStats(records, members, evaluations),
@@ -176,8 +230,8 @@ export function MemberContributions({ members, records, teamId, evalVersion = 0,
   const totalScore = records.reduce((sum, r) => sum + r.participants.reduce((n, p) => n + Number(p.points ?? (({S: 1, M: 3, L: 5}[r.size] || 0) * (p.share || 0) / 100)), 0), 0);
   const maxScore = Math.max(1, ...rows.map(r => r.score));
   rows.forEach(m => { m.percent = totalScore ? m.score / totalScore * 100 : 0; });
-  return (
-    <Card className="shadow-xs">
+  const card = (
+    <Card className={cn('shadow-xs', fit && 'absolute inset-0 min-h-0')}>
       <CardHeader>
         <CardTitle>팀원별 기여율</CardTitle>
         <CardDescription>기록 점수 기준 · 가장 높은 팀원에 맞춰 막대 길이를 비교해요.</CardDescription>
@@ -194,7 +248,8 @@ export function MemberContributions({ members, records, teamId, evalVersion = 0,
           </TooltipProvider>
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent ref={listRef} tabIndex={fit && more ? 0 : undefined} aria-label={fit ? '팀원별 기여율 목록' : undefined}
+        className={cn(fit && 'min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none', more && 'mask-b-from-[calc(100%-3rem)]', scroll.above && 'mask-t-from-[calc(100%-2rem)]')}>
         <ul className="grid gap-1">
           {rows.map(m => (
             <li key={m.userId}>
@@ -225,8 +280,15 @@ export function MemberContributions({ members, records, teamId, evalVersion = 0,
           ))}
         </ul>
       </CardContent>
+      {more && (
+        <button type="button" onClick={() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })}
+          className="animate-in fade-in-0 absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-background px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
+          팀원 {scroll.below}명 더<ChevronDown className="size-3.5" />
+        </button>
+      )}
     </Card>
   );
+  return fit ? <div className="relative min-h-60">{card}</div> : card;
 }
 
 // Participants as overlapping initials (people are circles), at most three,
@@ -369,7 +431,7 @@ export function Dashboard({ team, teamId, evalVersion = 0, user, records, naviga
       <div ref={rowRef} className="grid gap-6" style={{ gridTemplateColumns: sideBySide ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)' }}>
         <ContributionGrid records={records} extraWeeks={extraWeeks} />
         {team && <MemberContributions members={team.members} records={records} teamId={teamId} evalVersion={evalVersion} userId={user?.id}
-          onOpen={id => showRecords({ person: String(id) })} onInvite={() => navigate('members')} />}
+          fit={sideBySide} onOpen={id => showRecords({ person: String(id) })} onInvite={() => navigate('members')} />}
       </div>
 
       <Tabs defaultValue="recent" className="gap-4">
