@@ -1,8 +1,7 @@
 // App shell: data loading, sidebar, top bar, and which screen or modal is open.
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Plus, NotebookPen, LayoutDashboard, BookOpen, ChartNoAxesCombined, Users } from 'lucide-react';
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
-import { Separator } from '@/components/ui/separator';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { TeamSwitcher } from './components/TeamSwitcher.jsx';
@@ -77,7 +76,8 @@ export function App(){
   const backTo=menu.find(m=>m[0]===lastView.current)||menu[1];
   function selectTeam(v){clearRecordHash();setTeamId(v);setView('overview');setDetail(null);setModal(null)}
   if(!signed)return <><Auth onLogin={()=>{setSigned(true);setLoadError('')}} notify={notify}/>{toaster}</>;
-  return <SidebarProvider>
+  // Below lg the sidebar starts as icons so the page keeps its width; it opens on request.
+  return <SidebarProvider defaultOpen={typeof window==='undefined'||window.innerWidth>=1024}>
     <AppSidebar menu={menu} view={view==='record'?lastView.current:view} onNavigate={navigate} reviewCount={reviewCount} user={user} onLogout={logout}/>
     {/* min-w-0: wide content (the day-by-day timeline) scrolls inside its card instead of widening the page. */}
     <SidebarInset className="min-w-0">
@@ -96,10 +96,8 @@ export function App(){
         <div className="flex size-8 shrink-0 items-center justify-end sm:hidden">
           {team&&view!=='account'&&<Button size="icon" className="size-8 rounded-full" aria-label="기여 기록 남기기" onClick={()=>setModal('new')}><NotebookPen strokeWidth={1.75}/></Button>}
         </div>
-        <SidebarTrigger className="-ml-1 hidden sm:inline-flex" aria-label="사이드바 접기·펼치기"/>
         {/* Team, then (on a record page) where it was opened from and the record.
             Account settings belongs to the person, not a team: its title stands in for the team. */}
-        <Separator orientation="vertical" className="mr-2 hidden data-[orientation=vertical]:h-4 sm:block"/>
         <Breadcrumb className="hidden min-w-0 sm:block"><BreadcrumbList className="flex-nowrap">
           {view==='account'
             ?<BreadcrumbItem><BreadcrumbPage className="font-medium">{headings.account[0]}</BreadcrumbPage></BreadcrumbItem>

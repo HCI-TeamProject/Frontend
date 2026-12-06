@@ -2,11 +2,12 @@
 // - top: who I am (Moa + my name), opening account settings and logout,
 // - menu: which screen I'm on.
 // Which team I'm looking at lives in the header (TeamSwitcher), not here.
-// The sidebar collapses to an icon rail; on phones it is a drawer.
+// - bottom: the button that folds it to an icon rail and back.
+// On phones the bottom "메뉴" sheet stands in for it.
 import React from 'react';
-import { ChevronsUpDown, LogOut, UserRoundCog } from 'lucide-react';
+import { ChevronsUpDown, LogOut, PanelLeftClose, PanelLeftOpen, UserRoundCog } from 'lucide-react';
 import {
-  Sidebar, SidebarContent, SidebarGroup, SidebarGroupLabel, SidebarHeader,
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar,
 } from '@/components/ui/sidebar';
 import {
@@ -60,9 +61,26 @@ function AccountMenu({ user, onOpenSettings, onLogout }) {
   );
 }
 
+/** Folds the sidebar to its icon rail and back; on the rail only the icon shows. */
+function SidebarToggle() {
+  const { state, toggleSidebar } = useSidebar();
+  const open = state === 'expanded';
+  const label = open ? '사이드바 접기' : '사이드바 펼치기';
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton tooltip={label} aria-label={label} aria-expanded={open} onClick={toggleSidebar} className="text-muted-foreground">
+          {open ? <PanelLeftClose /> : <PanelLeftOpen />} <span>{label}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
+
 export function AppSidebar({ menu, view, onNavigate, reviewCount, user, onLogout }) {
-  const { isMobile, setOpenMobile } = useSidebar();
-  const go = v => { onNavigate(v); if (isMobile) setOpenMobile(false); };
+  const { isMobile, setOpenMobile, setOpen } = useSidebar();
+  // Below lg the opened sidebar floats over the page, so picking a screen closes it.
+  const go = v => { onNavigate(v); if (isMobile) setOpenMobile(false); else if (window.innerWidth < 1024) setOpen(false); };
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -86,6 +104,9 @@ export function AppSidebar({ menu, view, onNavigate, reviewCount, user, onLogout
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter>
+        <SidebarToggle />
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );
