@@ -1,10 +1,10 @@
-// Account settings, laid out like Supabase's: a centred column of groups
-// (프로필, 로그인, then leaving Moa), each a card of label-left, control-right
+// Account settings, laid out like Supabase's: a left-aligned column of cards
+// (profile, login, then leaving Moa), each made of label-left, control-right
 // rows. Email and password stay folded to one line until you change them. The backend endpoints are specified in the
 // "프로필 변경 API 요청" page; until they exist, saving explains that the
 // server isn't ready instead of failing silently.
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, Upload, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Camera, Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -76,21 +76,22 @@ function Field({ id, label, error, hint, hideLabel, ...input }) {
 // Settings laid out like Supabase's: a few groups, each a card of rows. A row
 // has the name and a short description on the left and the controls on the
 // right (stacked when the card is narrow), and its own action under them.
-function Group({ title, danger, children }) {
+// The rows say what each card is about, so the group name is only for screen readers.
+// Leaving Moa gets a plain card too: it is the least used row, so red is kept to its button.
+function Group({ title, children }) {
   return (
-    <section className="grid gap-3" aria-label={title}>
-      {title && <h2 className="text-base font-semibold">{title}</h2>}
-      <Card className={`gap-0 divide-y overflow-hidden py-0 ${danger ? 'border-destructive/40' : ''}`}>{children}</Card>
+    <section className="grid" aria-label={title}>
+      <Card className="gap-0 divide-y overflow-hidden py-0">{children}</Card>
     </section>
   );
 }
 
-function Section({ title, description, hint, action, danger, children, onSubmit }) {
+function Section({ title, description, hint, action, children, onSubmit }) {
   return (
     <form onSubmit={onSubmit} noValidate className="@container/row">
       <div className="grid gap-4 px-6 py-5 @xl/row:grid-cols-[15rem_minmax(0,1fr)] @xl/row:gap-8">
         <div className="grid content-start gap-1">
-          <h3 className={`text-sm font-medium ${danger ? 'text-destructive' : ''}`}>{title}</h3>
+          <h3 className="text-sm font-medium">{title}</h3>
           {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
         <div className="grid min-w-0 content-start gap-4">
@@ -147,79 +148,81 @@ function useSave(notify) {
   return [busy, save];
 }
 
-function AvatarSection({ user, onUserChange, notify }) {
+// Photo and name share one row: the photo sits beside the name field and is itself
+// the button that picks a new one. One 저장 saves whatever changed.
+function ProfileSection({ user, onUserChange, notify }) {
   const [busy, save] = useSave(notify);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
-  const [error, setError] = useState('');
+  const [name, setName] = useState(user?.name || '');
+  const [nameProblem, setNameProblem] = useState('');
+  const [fileProblem, setFileProblem] = useState('');
   const input = useRef(null);
   useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
+  useEffect(() => setName(user?.name || ''), [user?.name]);
 
+  const nameChanged = name.trim() !== (user?.name || '');
+  const dirty = Boolean(file) || nameChanged;
   function pick(e) {
     const chosen = e.target.files?.[0];
     e.target.value = '';
     const problem = avatarFileError(chosen);
-    setError(problem);
+    setFileProblem(problem);
     if (!chosen || problem) return;
     setFile(chosen);
     setPreview(URL.createObjectURL(chosen)); // a GIF keeps animating in the preview
   }
-  async function upload(e) {
+  function reset() { setFile(null); setPreview(''); setName(user?.name || ''); setNameProblem(''); setFileProblem(''); }
+  async function submit(e) {
     e.preventDefault();
-    if (!file) return;
-    const form = new FormData();
-    form.append('file', file);
-    if (await save('upload', async () => onUserChange(await api('/users/me/avatar', { method: 'PUT', body: form })), { success: '프로필 사진을 바꿨어요.' })) {
-      setFile(null); setPreview('');
-    }
+    const problem = nameChanged ? nameError(name) : '';
+    setNameProblem(problem);
+    if (problem || !dirty) return;
+    const ok = await save('profile', async () => {
+      let next = user;
+      if (file) {
+        const form = new FormData();
+        form.append('file', file);
+        next = await api('/users/me/avatar', { method: 'PUT', body: form });
+      }
+      if (nameChanged) next = await api('/users/me', { method: 'PATCH', body: { name: name.trim() } });
+      onUserChange(next);
+    }, { success: file && nameChanged ? '프로필을 바꿨어요.' : file ? '프로필 사진을 바꿨어요.' : '이름을 바꿨어요.' });
+    if (ok) { setFile(null); setPreview(''); }
   }
-  async function remove() {
+  async function removePhoto() {
     await save('remove', async () => { await api('/users/me/avatar', { method: 'DELETE' }); onUserChange({ ...user, avatarUrl: null }); }, { success: '프로필 사진을 지웠어요.' });
   }
 
   const shown = preview || user?.avatarUrl || '';
   return (
-    <Section title="프로필 사진" description="팀원 목록과 기록에 보여요. GIF는 움직이는 그대로 보여요."
-      hint="PNG, JPG, WebP, GIF · 5MB 이하" onSubmit={upload}
-      action={file
-        ? <div className="flex gap-2"><Button type="button" size="sm" variant="ghost" onClick={() => { setFile(null); setPreview(''); }}>취소</Button><SaveButton busy={busy === 'upload'}>사진 저장</SaveButton></div>
-        : null}>
-      <div className="flex items-center gap-5">
-        <Avatar className="size-20 text-2xl">
-          {shown && <AvatarImage src={shown} alt="" className="object-cover" />}
-          <AvatarFallback>{(user?.name || '?').slice(0, 1)}</AvatarFallback>
-        </Avatar>
-        <div className="flex flex-wrap gap-2">
-          <input ref={input} id="avatar-file" type="file" accept={AVATAR_TYPES.join(',')} className="sr-only" onChange={pick} />
-          <Button type="button" size="sm" variant="outline" onClick={() => input.current?.click()}><Upload />사진 올리기</Button>
-          {user?.avatarUrl && !file && (
-            <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" disabled={busy === 'remove'} onClick={remove}><Trash2 />삭제</Button>
-          )}
+    <Section title="프로필" description="팀원 목록과 기록에 보이는 사진과 이름이에요."
+      hint="사진은 PNG, JPG, WebP, GIF · 5MB 이하" onSubmit={submit}
+      action={<div className="flex gap-2">
+        {dirty && <Button type="button" size="sm" variant="ghost" onClick={reset}>취소</Button>}
+        <SaveButton busy={busy === 'profile'} disabled={!dirty}>저장</SaveButton>
+      </div>}>
+      <div className="flex items-start gap-4">
+        <input ref={input} id="avatar-file" type="file" accept={AVATAR_TYPES.join(',')} className="sr-only" onChange={pick} />
+        <button type="button" onClick={() => input.current?.click()} aria-label="프로필 사진 바꾸기" title="프로필 사진 바꾸기"
+          className="group relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+          <Avatar className="size-14 text-lg">
+            {shown && <AvatarImage src={shown} alt="" className="object-cover" />}
+            <AvatarFallback>{(user?.name || '?').slice(0, 1)}</AvatarFallback>
+          </Avatar>
+          <span className="absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-xs transition-colors group-hover:text-foreground">
+            <Camera className="size-3.5" />
+          </span>
+        </button>
+        <div className="grid min-w-0 flex-1 gap-1.5">
+          <Field id="profile-name" label="이름" hideLabel value={name} maxLength={30} autoComplete="name" placeholder="이름 (30자 이내)"
+            onChange={e => { setName(e.target.value); setNameProblem(''); }} error={nameProblem} />
+          {file ? <p className="text-xs text-muted-foreground">새 사진을 골랐어요. 저장하면 바뀌어요.</p>
+            : user?.avatarUrl && <button type="button" className="w-fit text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+              disabled={busy === 'remove'} onClick={removePhoto}>사진 삭제</button>}
+          {fileProblem && <p role="alert" className="text-sm text-destructive">{fileProblem}</p>}
         </div>
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </Section>
-  );
-}
-
-function NameSection({ user, onUserChange, notify }) {
-  const [busy, save] = useSave(notify);
-  const [name, setName] = useState(user?.name || '');
-  const [error, setError] = useState('');
-  useEffect(() => setName(user?.name || ''), [user?.name]);
-  async function submit(e) {
-    e.preventDefault();
-    const problem = nameError(name);
-    setError(problem);
-    if (problem) return;
-    await save('name', async () => onUserChange(await api('/users/me', { method: 'PATCH', body: { name: name.trim() } })), { success: '이름을 바꿨어요.' });
-  }
-  return (
-    <Section title="이름" description="모든 팀과 기록에 보이는 이름이에요."
-      hint="30자 이내" onSubmit={submit}
-      action={<SaveButton busy={busy === 'name'} disabled={name.trim() === (user?.name || '')}>저장</SaveButton>}>
-      <Field id="profile-name" label="이름" hideLabel value={name} maxLength={30} autoComplete="name"
-        onChange={e => { setName(e.target.value); setError(''); }} error={error} />
     </Section>
   );
 }
@@ -321,24 +324,21 @@ function WithdrawSection({ teams, notify, onWithdrawn, onOpenTeam }) {
   }
 
   return (
-    <Section danger title="회원 탈퇴" onSubmit={e => { e.preventDefault(); setOpen(true); }}
+    <Section title="회원 탈퇴" onSubmit={e => { e.preventDefault(); setOpen(true); }}
       description="계정과 개인정보를 지워요. 남긴 기록은 팀에 '탈퇴한 사용자'로 남아요."
-      hint={blockers.length ? '팀장을 넘긴 뒤 탈퇴할 수 있어요.' : '탈퇴하면 되돌릴 수 없어요.'}
-      action={<Button type="submit" size="sm" variant="destructive" disabled={!details || blockers.length > 0}>회원 탈퇴</Button>}>
+      hint={blockers.length ? '' : '탈퇴하면 되돌릴 수 없어요.'}
+      action={<Button type="submit" size="sm" variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={!details || blockers.length > 0}>회원 탈퇴</Button>}>
       {!details ? <p className="text-sm text-muted-foreground">팀 정보를 확인하고 있어요…</p> : (
         <>
           {blockers.length > 0 && (
-            <div className="grid gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
-              <p className="flex items-center gap-2 font-medium"><TriangleAlert className="size-4 text-destructive" />팀장을 먼저 넘겨주세요</p>
-              <p className="text-muted-foreground">아래 팀은 다른 팀원이 있어요. 팀 관리에서 팀장을 넘긴 뒤 탈퇴할 수 있어요.</p>
-              <ul className="grid gap-1">
-                {blockers.map(t => (
-                  <li key={t.teamId} className="flex items-center justify-between gap-2">
-                    <span className="truncate">{t.name} <span className="text-muted-foreground">· 팀원 {t.members.length}명</span></span>
-                    <Button type="button" size="sm" variant="outline" onClick={() => onOpenTeam(String(t.teamId))}>팀 관리로</Button>
-                  </li>
-                ))}
-              </ul>
+            <div className="grid gap-1 text-sm">
+              <p className="text-muted-foreground">팀원이 있는 팀의 팀장은 팀장을 넘긴 뒤 탈퇴할 수 있어요.</p>
+              {blockers.map(t => (
+                <button key={t.teamId} type="button" onClick={() => onOpenTeam(String(t.teamId))}
+                  className="flex w-fit min-w-0 items-center gap-1 font-medium underline-offset-4 hover:underline">
+                  <span className="truncate">{t.name}</span> 팀 관리로<ArrowRight className="size-3.5 shrink-0" />
+                </button>
+              ))}
             </div>
           )}
           {solo.length > 0 && <p className="text-sm text-muted-foreground">혼자인 팀 {solo.length}개({solo.map(t => t.name).join(', ')})는 기록과 함께 삭제돼요.</p>}
@@ -371,17 +371,18 @@ function WithdrawSection({ teams, notify, onWithdrawn, onOpenTeam }) {
 
 export function AccountSettings({ user, teams, onUserChange, notify, onWithdrawn, onOpenTeam }) {
   return (
-    <div className="mx-auto grid w-full max-w-[45rem] gap-8">
+    // Left-aligned like every other screen; only the width is capped, since the rows
+    // are forms that read poorly when stretched.
+    <div className="grid w-full max-w-[45rem] gap-6">
       <h1 className="hidden text-2xl font-semibold tracking-tight sm:block">계정 설정</h1>
       <Group title="프로필">
-        <AvatarSection user={user} onUserChange={onUserChange} notify={notify} />
-        <NameSection user={user} onUserChange={onUserChange} notify={notify} />
+        <ProfileSection user={user} onUserChange={onUserChange} notify={notify} />
       </Group>
       <Group title="로그인">
         <EmailSection user={user} onUserChange={onUserChange} notify={notify} />
         <PasswordSection notify={notify} />
       </Group>
-      <Group danger>
+      <Group title="회원 탈퇴">
         <WithdrawSection teams={teams} notify={notify} onWithdrawn={onWithdrawn} onOpenTeam={onOpenTeam} />
       </Group>
     </div>

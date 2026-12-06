@@ -28,8 +28,10 @@ export function Avatar({name,src,small=false,className}){
 }
 
 // Recorded is the quiet default, so only the two states worth noticing stand out.
-const STATUS_STYLE={RECORDED:'text-muted-foreground',NEEDS_REVIEW:'border-attention-border bg-attention-soft text-attention',RESOLVED:'text-foreground'};
-export function Status({status,className}){return <Badge variant="outline" className={cn(STATUS_STYLE[status],className)}>{status==='RESOLVED'&&<Check/>}{STATES[status]}</Badge>}
+// Badges come in two kinds: a state (filled: amber when it waits for someone, grey
+// otherwise) and a category such as a record or comment type (outlined).
+const STATUS_STYLE={RECORDED:'text-muted-foreground',NEEDS_REVIEW:'bg-attention-soft text-attention',RESOLVED:''};
+export function Status({status,className}){return <Badge variant="secondary" className={cn(STATUS_STYLE[status],className)}>{status==='RESOLVED'&&<Check/>}{STATES[status]}</Badge>}
 
 export function Empty({title='아직 기록이 없어요',text='첫 기록을 남겨보세요.',action}){
   return <div className="flex flex-col items-center px-6 py-14 text-center">
@@ -261,7 +263,9 @@ export function RecordRow({record:r,onClick,expanded}){
         <span>{r.participants.map(p=>p.name).join(', ')}</span><span aria-hidden="true">·</span>
         <span>{dateLabel(r.workDate)}</span>
       </div>
-      {expanded&&roles.length>0&&<div className="mt-2 flex flex-wrap gap-1.5">{roles.map(p=><span key={p.userId} className="bg-muted text-muted-foreground rounded-md px-1.5 py-0.5 text-xs">{p.name} · {p.role}</span>)}</div>}
+      {/* Role chips wrap one per line on phones and make each row very tall; there
+          the names in the line above are enough, and roles show on the record page. */}
+      {expanded&&roles.length>0&&<div className="mt-2 hidden flex-wrap gap-1.5 sm:flex">{roles.map(p=><span key={p.userId} className="bg-muted text-muted-foreground rounded-md px-1.5 py-0.5 text-xs">{p.name} · {p.role}</span>)}</div>}
     </div>
     <div className="text-muted-foreground flex shrink-0 items-center gap-2.5 self-center text-xs tabular-nums">
       {r.evidenceCount>0&&<span className="inline-flex items-center gap-1" title={`근거 자료 ${r.evidenceCount}개`}><Paperclip className="size-3.5"/>{r.evidenceCount}</span>}
