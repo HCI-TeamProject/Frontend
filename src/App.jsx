@@ -1,10 +1,9 @@
 // App shell: data loading, sidebar, top bar, and which screen or modal is open.
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Plus, NotebookPen, LayoutDashboard, BookOpen, ChartNoAxesCombined, Users } from 'lucide-react';
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
-import { Separator } from '@/components/ui/separator';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { TeamSwitcher } from './components/TeamSwitcher.jsx';
 import { AppSidebar } from './components/AppSidebar.jsx';
 import { MobileMenu, ScreenSwitcher } from './components/MobileNav.jsx';
@@ -77,44 +76,41 @@ export function App(){
   const backTo=menu.find(m=>m[0]===lastView.current)||menu[1];
   function selectTeam(v){clearRecordHash();setTeamId(v);setView('overview');setDetail(null);setModal(null)}
   if(!signed)return <><Auth onLogin={()=>{setSigned(true);setLoadError('')}} notify={notify}/>{toaster}</>;
-  return <SidebarProvider>
-    <AppSidebar menu={menu} view={view==='record'?lastView.current:view} onNavigate={navigate} reviewCount={reviewCount} user={user} onLogout={logout}/>
+  // Below lg the sidebar starts as icons so the page keeps its width; it opens on request.
+  return <SidebarProvider defaultOpen={typeof window==='undefined'||window.innerWidth>=1024}>
+    <AppSidebar menu={menu} view={view==='record'?lastView.current:view} onNavigate={navigate} reviewCount={reviewCount} user={user} onLogout={logout} onNewRecord={team?()=>setModal('new'):null}/>
     {/* min-w-0: wide content (the day-by-day timeline) scrolls inside its card instead of widening the page. */}
     <SidebarInset className="min-w-0">
-      <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4 sm:h-12">
-        {/* Phones: the header says which screen I'm on and switches screens; account
-            and team live in the bottom "메뉴" sheet. A record shows "‹" back and its title. */}
-        <div className="flex size-8 shrink-0 items-center sm:hidden">
+      {/* Phones only: the header says which screen I'm on and switches screens; account
+          and team live in the bottom "메뉴" sheet. A record shows "‹" back and its title.
+          From sm up there is no header: the sidebar holds the screens and "기여 기록 남기기",
+          and the breadcrumb sits above the page title. */}
+      <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4 sm:hidden">
+        <div className="flex size-8 shrink-0 items-center">
           {view==='record'&&<Button variant="ghost" size="icon" className="-ml-1 size-7" aria-label={`${backTo[2]}(으)로 돌아가기`} onClick={()=>navigate(backTo[0])}><ChevronLeft/></Button>}
         </div>
-        <div className="flex min-w-0 flex-1 justify-center sm:hidden">
+        <div className="flex min-w-0 flex-1 justify-center">
           {view==='record'
             ?<span className="truncate text-sm font-medium">{detail?.title||'기록'}</span>
             :<ScreenSwitcher menu={menu} active={view} label={headings[view][0]} onNavigate={navigate}/>}
         </div>
-        {/* Add a record: an icon on phones, a labelled button on wider screens (below). */}
-        <div className="flex size-8 shrink-0 items-center justify-end sm:hidden">
+        <div className="flex size-8 shrink-0 items-center justify-end">
           {team&&view!=='account'&&<Button size="icon" className="size-8 rounded-full" aria-label="기여 기록 남기기" onClick={()=>setModal('new')}><NotebookPen strokeWidth={1.75}/></Button>}
         </div>
-        <SidebarTrigger className="-ml-1 hidden sm:inline-flex" aria-label="사이드바 접기·펼치기"/>
-        {/* Team, then (on a record page) where it was opened from and the record.
-            Account settings belongs to the person, not a team: its title stands in for the team. */}
-        <Separator orientation="vertical" className="mr-2 hidden data-[orientation=vertical]:h-4 sm:block"/>
-        <Breadcrumb className="hidden min-w-0 sm:block"><BreadcrumbList className="flex-nowrap">
-          {view==='account'
-            ?<BreadcrumbItem><BreadcrumbPage className="font-medium">{headings.account[0]}</BreadcrumbPage></BreadcrumbItem>
-            :<BreadcrumbItem className="min-w-0"><TeamSwitcher teams={teams} teamId={teamId} team={team}
-              onSelectTeam={selectTeam} onNewTeam={()=>setModal('team')}/></BreadcrumbItem>}
-          {view==='record'&&<>
-            <BreadcrumbSeparator/>
-            <BreadcrumbItem><BreadcrumbLink asChild><button type="button" onClick={()=>navigate(backTo[0])}>{backTo[2]}</button></BreadcrumbLink></BreadcrumbItem>
-            <BreadcrumbSeparator/>
-            <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate">{detail?.title||'기록'}</BreadcrumbPage></BreadcrumbItem>
-          </>}
-        </BreadcrumbList></Breadcrumb>
-        {team&&view!=='account'&&<Button size="sm" className="ml-auto hidden sm:inline-flex" onClick={()=>setModal('new')}><NotebookPen strokeWidth={1.75}/>기여 기록 남기기</Button>}
       </header>
       <div className="flex flex-1 flex-col p-4 pb-24 sm:p-6 lg:p-8">
+        {/* Above the title (sm up): the team, and on a record page the screen it was
+            opened from. The page's own name is the title right below, so it is not repeated.
+            Account settings belongs to the person, not a team, so it has none. */}
+        {/* Quieter than the title: small, muted, no weight; it only darkens on hover. */}
+        {view!=='account'&&<Breadcrumb className="-ml-1.5 mb-4 hidden min-w-0 sm:block"><BreadcrumbList className="flex-nowrap gap-1 text-[13px] sm:gap-1.5">
+          <BreadcrumbItem className="min-w-0"><TeamSwitcher teams={teams} teamId={teamId} team={team}
+            onSelectTeam={selectTeam} onNewTeam={()=>setModal('team')}/></BreadcrumbItem>
+          {view==='record'&&<>
+            <BreadcrumbSeparator className="opacity-60 [&>svg]:size-3"/>
+            <BreadcrumbItem><BreadcrumbLink asChild><button type="button" className="rounded-md px-1.5 py-0.5 hover:bg-accent" onClick={()=>navigate(backTo[0])}>{backTo[2]}</button></BreadcrumbLink></BreadcrumbItem>
+          </>}
+        </BreadcrumbList></Breadcrumb>}
       {/* Keyed by screen, so moving between screens fades the new one in. */}
       <div key={view==='record'?`record-${detail?.contributionId||'loading'}`:view} className="animate-in fade-in-0 slide-in-from-bottom-1 flex flex-1 flex-col gap-6 duration-200">
         {/* Record and account pages draw their own title. */}

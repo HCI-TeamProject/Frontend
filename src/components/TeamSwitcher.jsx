@@ -11,10 +11,10 @@ export function TeamSwitcher({ teams, teamId, team, onSelectTeam, onNewTeam }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="inline-flex min-w-0 max-w-[60vw] items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-accent sm:max-w-sm"
+        className="inline-flex min-w-0 max-w-[60vw] items-center gap-1 rounded-md px-1.5 py-0.5 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-accent data-[state=open]:text-foreground sm:max-w-sm"
         aria-label={`팀 바꾸기, 지금 팀: ${team?.name || '없음'}`}>
         <span className="truncate">{team?.name || '팀 선택'}</span>
-        <ChevronsUpDown className="size-3.5 shrink-0 opacity-60" />
+        <ChevronsUpDown className="size-3 shrink-0 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-56">
         <DropdownMenuLabel className="text-xs text-muted-foreground">내 팀</DropdownMenuLabel>

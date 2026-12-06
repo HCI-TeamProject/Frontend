@@ -1,7 +1,8 @@
 import * as React from "react"
 
-// Below lg (1024px) the sidebar is a drawer that covers the page, like Vercel below 960px.
-const MOBILE_BREAKPOINT = 1024
+// Below sm (640px) phones use the bottom "메뉴" sheet instead of the sidebar. From sm
+// up the sidebar is always on screen, closing to an icon rail rather than vanishing.
+const MOBILE_BREAKPOINT = 640
 
 export function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState(undefined)
