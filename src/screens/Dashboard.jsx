@@ -82,7 +82,7 @@ function pastWeeks(records) {
 const CELL = 16, GAP = 3, LABEL = 20, CARD_X = 48 + 2, MEMBER_MIN = 352, ROW_GAP = 24;
 const gridCardWidth = weeks => CARD_X + LABEL + weeks * (CELL + GAP);
 
-function ContributionGrid({ records, extraWeeks = 0 }) {
+export function ContributionGrid({ records, extraWeeks = 0 }) {
   const { weeks, max, activeDays, past } = useMemo(() => {
     const byDay = {};
     for (const r of records) {
@@ -120,10 +120,11 @@ function ContributionGrid({ records, extraWeeks = 0 }) {
                 that would crowd the next (as GitHub does at the left edge). */}
             <span />
             {weeks.map((days, w) => {
-              const m = days[0].date.getMonth();
-              const starts = i => i === 0 || weeks[i - 1][0].date.getMonth() !== weeks[i][0].date.getMonth();
-              const crowded = [1, 2].some(i => weeks[w + i] && starts(w + i));
-              return <span key={w} className="self-end whitespace-nowrap">{starts(w) && !crowded ? `${m + 1}월` : ''}</span>;
+              // A month starts in the column containing its first day, even when
+              // that week's Monday is in the previous month (e.g. Nov 30 / Dec 1).
+              const first = days.find(day => day.date.getDate() === 1);
+              const month = first ? first.date.getMonth() : w === 0 ? days[0].date.getMonth() : null;
+              return <span key={w} className="self-end whitespace-nowrap">{month !== null ? `${month + 1}월` : ''}</span>;
             })}
             {WEEKDAYS.map((name, d) => (
               <React.Fragment key={name}>
@@ -157,11 +158,9 @@ function ContributionGrid({ records, extraWeeks = 0 }) {
   );
 }
 
-// How many records each member took part in, split into process and result.
-// Every row uses the same two greens so the process/result split reads clearly;
-// my row is marked by the green "나" label, not by a different bar colour.
-// Members with no records still show, so a quiet teammate is visible too.
-function MemberContributions({ members, records, teamId, evalVersion = 0, userId, onOpen, onInvite }) {
+// Use one colour for the full contribution share. Process/output counts are
+// separate text, so output-heavy design work never looks less important.
+export function MemberContributions({ members, records, teamId, evalVersion = 0, userId, onOpen, onInvite }) {
   const evaluations = useTeamEvaluations(teamId, evalVersion);
   const qualStats = useMemo(
     () => computeTeamQualitativeStats(records, members, evaluations),
@@ -171,23 +170,19 @@ function MemberContributions({ members, records, teamId, evalVersion = 0, userId
     const theirs = records.filter(r => r.participants.some(p => p.userId === m.userId));
     const process = theirs.filter(isProcess).length;
     const qual = qualitativeLabel(qualStats[String(m.userId)]);
-    return { ...m, process, result: theirs.length - process, total: theirs.length, qual };
-  }).sort((a, b) => b.total - a.total);
-  const max = Math.max(1, ...rows.map(r => r.total));
-  // How evenly the team takes part: a member with no records comes first,
-  // otherwise the gap between the most and least active member.
-  const idle = rows.filter(r => r.total === 0).length;
-  const gap = rows.length ? rows[0].total - rows.at(-1).total : 0;
-  const balance = idle ? `기록이 없는 팀원 ${idle}명` : `참여 차이 최대 ${gap}건`;
+    const score = theirs.reduce((sum, r) => sum + r.participants.filter(p => p.userId === m.userId).reduce((n, p) => n + Number(p.points ?? (({S: 1, M: 3, L: 5}[r.size] || 0) * (p.share || 0) / 100)), 0), 0);
+    return { ...m, process, result: theirs.length - process, total: theirs.length, qual, score };
+  }).sort((a, b) => b.score - a.score);
+  const totalScore = records.reduce((sum, r) => sum + r.participants.reduce((n, p) => n + Number(p.points ?? (({S: 1, M: 3, L: 5}[r.size] || 0) * (p.share || 0) / 100)), 0), 0);
+  const maxScore = Math.max(1, ...rows.map(r => r.score));
+  rows.forEach(m => { m.percent = totalScore ? m.score / totalScore * 100 : 0; });
   return (
     <Card className="shadow-xs">
       <CardHeader>
-        <CardTitle>팀원별 기여</CardTitle>
-        <CardDescription className={idle ? 'text-attention' : ''}>{balance}</CardDescription>
+        <CardTitle>팀원별 기여율</CardTitle>
+        <CardDescription>기록 점수 기준 · 가장 높은 팀원에 맞춰 막대 길이를 비교해요.</CardDescription>
         {/* The colour key sits apart from the caption, top right like a chart legend. */}
         <CardAction className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-primary" />과정</span>
-          <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-primary/35" />결과</span>
           {/* Invite as a quiet icon in the corner, so the card stays as short as its list. */}
           <TooltipProvider delayDuration={0}>
             <Tooltip>
@@ -204,7 +199,7 @@ function MemberContributions({ members, records, teamId, evalVersion = 0, userId
           {rows.map(m => (
             <li key={m.userId}>
               <button type="button" onClick={() => onOpen(m.userId)}
-                aria-label={`${m.name}${m.role === 'LEADER' ? '(팀장)' : ''}${m.userId === userId ? '(나)' : ''}: 과정 ${m.process}건, 결과 ${m.result}건${m.qual ? `, ${m.qual}` : ''}. 참여한 기록 보기`}
+                aria-label={`${m.name}${m.role === 'LEADER' ? '(팀장)' : ''}${m.userId === userId ? '(나)' : ''}: 기여율 ${m.percent.toFixed(1)}%, 과정 ${m.process}건, 결과 ${m.result}건${m.qual ? `, ${m.qual}` : ''}. 참여한 기록 보기`}
                 className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[auto_7rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50">
               <Avatar className="size-7"><AvatarFallback className="text-xs">{m.name.slice(0, 1)}</AvatarFallback></Avatar>
               {/* The rating sits under the name, not beside the bar, so every bar keeps the full width. */}
@@ -218,16 +213,13 @@ function MemberContributions({ members, records, teamId, evalVersion = 0, userId
                     </span>
                   )}
                 </span>
+                <span className="text-muted-foreground text-xs">과정 {m.process} · 결과 {m.result}</span>
                 {m.qual && <span className="text-muted-foreground truncate text-xs tabular-nums">{m.qual}</span>}
               </span>
               <span className="bg-muted flex h-2 overflow-hidden rounded-full" aria-hidden="true">
-                {/* Fills from the left when it appears; the two parts then follow their numbers. */}
-                <span className="animate-bar-fill flex h-full w-full origin-left">
-                  <span className="bg-primary h-full transition-[width] duration-500" style={{ width: `${(m.process / max) * 100}%` }} />
-                  <span className="bg-primary/35 h-full transition-[width] duration-500" style={{ width: `${(m.result / max) * 100}%` }} />
-                </span>
+                <span className="bg-primary animate-bar-fill h-full origin-left transition-[width] duration-500" style={{ width: `${m.score / maxScore * 100}%` }} />
               </span>
-              <span className="w-8 text-right tabular-nums">{m.total}건</span>
+              <span className="grid w-14 text-right tabular-nums"><b className="font-semibold">{m.percent.toFixed(1)}%</b><span className="text-xs text-muted-foreground">{m.total}건</span></span>
               </button>
             </li>
           ))}
