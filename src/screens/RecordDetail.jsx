@@ -43,6 +43,16 @@ function Person({ person, size = 'size-8' }) {
   );
 }
 
+// History entries that change the record itself. Evaluations are left out so the
+// date never hints at when someone rated the record anonymously.
+const RECORD_EDIT_ACTIONS = new Set(['UPDATED', 'PARTICIPANTS_CHANGED', 'EVIDENCE_ADDED', 'EVIDENCE_REMOVED']);
+
+function lastEditedAt(histories = []) {
+  return histories
+    .filter(h => RECORD_EDIT_ACTIONS.has(h.action) && h.changedAt)
+    .reduce((latest, h) => (!latest || new Date(h.changedAt) > new Date(latest) ? h.changedAt : latest), null);
+}
+
 function Fact({ label, children }) {
   return (
     <div className="grid gap-0.5">
@@ -194,6 +204,7 @@ function CommentsSection({ d, busy, editable, onComment, onResolve }) {
 export function RecordDetail({ detail: d, teamId, userId, isTeamMember = true, busy, editable, removable, onEdit, onDelete, onComment, onResolve, onRemoveEvidence, onAddEvidence, onDownload, onEvaluationSaved }) {
   const TypeIcon = TYPES[d.type]?.[1] || FileText;
   const date = fullDateLabel(d.workDate);
+  const editedAt = lastEditedAt(d.histories);
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -255,6 +266,8 @@ export function RecordDetail({ detail: d, teamId, userId, isTeamMember = true, b
               <dl className="grid gap-3">
                 <Fact label="작성">{d.createdBy?.name || '알 수 없음'}</Fact>
                 <Fact label="작업한 날">{date}</Fact>
+                {/* changedAt is server local time without a zone, so its first 10 characters are the date. */}
+                {editedAt && <Fact label="수정한 날">{fullDateLabel(editedAt.slice(0, 10))}</Fact>}
                 <Fact label="종류">{TYPES[d.type]?.[0]} · {isProcess(d.type) ? '과정' : '결과'}</Fact>
                 <Fact label="작업 규모">{SIZES[d.size]?.split(' · ')[0] || d.size}</Fact>
                 <Fact label="근거 자료">{d.evidences?.length || 0}개</Fact>

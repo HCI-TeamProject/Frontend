@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TYPES, STATES, dateLabel } from '../lib/constants.js';
 import { useTeamEvaluations } from '../hooks/use-team-evaluations.js';
-import { computeTeamQualitativeStats } from '../lib/mvp.js';
+import { computeTeamQualitativeStats, qualitativeLabel } from '../lib/mvp.js';
 import { ATTENTION, needsAttention } from './Records.jsx';
 
 const DAY = 864e5;
@@ -170,7 +170,7 @@ function MemberContributions({ members, records, teamId, evalVersion = 0, userId
   const rows = members.map(m => {
     const theirs = records.filter(r => r.participants.some(p => p.userId === m.userId));
     const process = theirs.filter(isProcess).length;
-    const qual = qualStats[String(m.userId)];
+    const qual = qualitativeLabel(qualStats[String(m.userId)]);
     return { ...m, process, result: theirs.length - process, total: theirs.length, qual };
   }).sort((a, b) => b.total - a.total);
   const max = Math.max(1, ...rows.map(r => r.total));
@@ -204,17 +204,21 @@ function MemberContributions({ members, records, teamId, evalVersion = 0, userId
           {rows.map(m => (
             <li key={m.userId}>
               <button type="button" onClick={() => onOpen(m.userId)}
-                aria-label={`${m.name}${m.role === 'LEADER' ? '(팀장)' : ''}${m.userId === userId ? '(나)' : ''}: 과정 ${m.process}건, 결과 ${m.result}건. 참여한 기록 보기`}
+                aria-label={`${m.name}${m.role === 'LEADER' ? '(팀장)' : ''}${m.userId === userId ? '(나)' : ''}: 과정 ${m.process}건, 결과 ${m.result}건${m.qual ? `, ${m.qual}` : ''}. 참여한 기록 보기`}
                 className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[auto_7rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50">
               <Avatar className="size-7"><AvatarFallback className="text-xs">{m.name.slice(0, 1)}</AvatarFallback></Avatar>
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate">{m.name}</span>
-                {(m.role === 'LEADER' || m.userId === userId) && (
-                  <span className="text-muted-foreground shrink-0 text-xs">
-                    {m.role === 'LEADER' && '팀장'}{m.role === 'LEADER' && m.userId === userId && ' · '}
-                    {m.userId === userId && <span className="text-primary font-medium">나</span>}
-                  </span>
-                )}
+              {/* The rating sits under the name, not beside the bar, so every bar keeps the full width. */}
+              <span className="grid min-w-0">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate">{m.name}</span>
+                  {(m.role === 'LEADER' || m.userId === userId) && (
+                    <span className="text-muted-foreground shrink-0 text-xs">
+                      {m.role === 'LEADER' && '팀장'}{m.role === 'LEADER' && m.userId === userId && ' · '}
+                      {m.userId === userId && <span className="text-primary font-medium">나</span>}
+                    </span>
+                  )}
+                </span>
+                {m.qual && <span className="text-muted-foreground truncate text-xs tabular-nums">{m.qual}</span>}
               </span>
               <span className="bg-muted flex h-2 overflow-hidden rounded-full" aria-hidden="true">
                 {/* Fills from the left when it appears; the two parts then follow their numbers. */}
@@ -223,12 +227,7 @@ function MemberContributions({ members, records, teamId, evalVersion = 0, userId
                   <span className="bg-primary/35 h-full transition-[width] duration-500" style={{ width: `${(m.result / max) * 100}%` }} />
                 </span>
               </span>
-              <span className="flex items-center justify-end gap-2 text-right tabular-nums">
-                {m.qual?.evaluatedRecordCount > 0 && (
-                  <span className="text-xs text-muted-foreground">정성 {m.qual.qualitativeTotalScore.toFixed(1)}점</span>
-                )}
-                <span className="w-8">{m.total}건</span>
-              </span>
+              <span className="w-8 text-right tabular-nums">{m.total}건</span>
               </button>
             </li>
           ))}

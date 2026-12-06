@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { TYPES, today, dateLabel } from '../lib/constants.js';
 import { Icon, Avatar, Empty, Disclosure } from '../components/common.jsx';
 import { useTeamEvaluations } from '../hooks/use-team-evaluations.js';
-import { computeTeamQualitativeStats } from '../lib/mvp.js';
+import { computeTeamQualitativeStats, qualitativeLabel } from '../lib/mvp.js';
 
 // What a bar covers, in words: one day, a week's first to last day, or a month.
 function periodLabel(start,unit){
@@ -52,8 +52,10 @@ function periodEnd(start,unit){
   return d.toLocaleDateString('sv-SE');
 }
 
-export function Timeline({teamId,records=[],evalVersion=0,timeline,stats,unit,setUnit,exclude,setExclude,openRecord,userId}){
-  const [member,setMember]=useState(null);
+export function Timeline({teamId,records=[],evalVersion=0,timeline,stats,unit,setUnit,exclude,setExclude,openRecord,userId,member:memberProp,setMember:setMemberProp}){
+  // The picked member comes from App when it is given, so it survives a trip to a record page.
+  const [ownMember,setOwnMember]=useState(null);
+  const member=setMemberProp?memberProp:ownMember,setMember=setMemberProp||setOwnMember;
   // The bar a person tapped: phones have no hover, so its details show under the chart.
   const [picked,setPicked]=useState(null);
   const evaluations = useTeamEvaluations(teamId, evalVersion);
@@ -152,29 +154,29 @@ export function Timeline({teamId,records=[],evalVersion=0,timeline,stats,unit,se
       <Card className="shadow-xs">
         <CardHeader>
           <CardTitle>팀원별 기여율</CardTitle>
-          <CardDescription>정량 기여율과 기록별 익명 정성평가 합산 점수를 나란히 확인하세요.</CardDescription>
+          <CardDescription>정량 기여율과 익명 별점 평균을 나란히 확인하세요.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           <label className="text-muted-foreground flex w-fit items-center gap-2 text-sm">
             <Checkbox checked={exclude} onCheckedChange={v=>setExclude(v===true)}/>검토 필요 기록 제외
           </label>
           <ul className="grid gap-0.5">
-            {stats?.members.map(m=>{const mine=m.userId===userId,on=member===m.userId,q=qualStats[String(m.userId)];return <li key={m.userId}>
+            {stats?.members.map(m=>{const mine=m.userId===userId,on=member===m.userId,qual=qualitativeLabel(qualStats[String(m.userId)]);return <li key={m.userId}>
+              {/* Name with the supporting numbers under it, the share on the right and the
+                  bar below: every bar starts and ends at the same place. */}
               <button type="button" aria-pressed={on} onClick={()=>setMember(on?null:m.userId)}
-                className={cn('focus-visible:ring-ring/50 -mx-2 grid w-[calc(100%+1rem)] gap-2 rounded-md px-2 py-2 text-left outline-none transition-colors focus-visible:ring-2',on?'bg-primary-soft':'hover:bg-muted/50')}>
-                <span className="flex flex-wrap items-center gap-2 text-sm">
-                  <Avatar name={m.name} small/>
-                  <span className={cn('truncate',on&&'text-primary font-medium')}>{m.name}</span>
-                  {mine&&<span className="text-primary text-xs font-medium">나</span>}
-                  {!m.currentMember&&<span className="text-muted-foreground text-xs">이전 팀원</span>}
-                  <span className="text-muted-foreground ml-auto text-xs tabular-nums">{m.contributionCount}개 기록</span>
-                  <span className="text-muted-foreground text-xs">정량</span>
-                  <b className="w-14 text-right font-semibold tabular-nums">{m.percent.toFixed(1)}%</b>
-                  <span className="text-muted-foreground text-xs tabular-nums">
-                    {q?.evaluatedRecordCount>0?`정성 ${q.qualitativeTotalScore.toFixed(1)}점 (평균 ${q.qualitativeAverage.toFixed(1)}/5)`:'정성평가 없음'}
+                className={cn('focus-visible:ring-ring/50 -mx-2 grid w-[calc(100%+1rem)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-md px-2 py-2.5 text-left outline-none transition-colors focus-visible:ring-2',on?'bg-primary-soft':'hover:bg-muted/50')}>
+                <Avatar name={m.name} small/>
+                <span className="grid min-w-0 gap-0.5 leading-tight">
+                  <span className="flex min-w-0 items-center gap-1.5 text-sm">
+                    <span className={cn('truncate',on&&'text-primary font-medium')}>{m.name}</span>
+                    {mine&&<span className="text-primary text-xs font-medium">나</span>}
+                    {!m.currentMember&&<span className="text-muted-foreground text-xs">이전 팀원</span>}
                   </span>
+                  <span className="text-muted-foreground truncate text-xs tabular-nums">{m.contributionCount}개 기록{qual&&` · ${qual}`}</span>
                 </span>
-                <span className="bg-muted ml-8 block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+                <b className="text-base font-semibold tabular-nums">{m.percent.toFixed(1)}%</b>
+                <span className="bg-muted col-span-2 col-start-2 block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
                   <span className="bg-primary animate-bar-fill block h-full origin-left rounded-full transition-[width] duration-500" style={{width:`${m.percent}%`}}/>
                 </span>
               </button>
@@ -182,7 +184,7 @@ export function Timeline({teamId,records=[],evalVersion=0,timeline,stats,unit,se
           </ul>
           <Disclosure title="기여율은 어떻게 계산하나요?" className="bg-muted/60 text-muted-foreground rounded-lg px-3 py-2 text-xs leading-relaxed">
             <p className="pt-2">{stats?.formula}</p>
-            <p className="mt-1">정성평가 합산 점수는 참여한 각 기록에 등록된 5단계 익명 평가 평균을 기록별로 합산한 값이며, 정량 기여율과 나란히 표시됩니다.</p>
+            <p className="mt-1">이름 아래 '정성'은 참여한 기록들이 받은 익명 별점의 평균이에요. 0.5 단위로 보여주고, 옆의 건수는 별점을 받은 기록 수예요. 별점을 받은 기록이 없으면 표시하지 않아요.</p>
             <p className="mt-1">기록이 없으면 모두 0%예요. 점수는 기록을 이해하는 보조 지표이며, 기여의 가치를 전부 설명하지는 않아요.</p>
           </Disclosure>
         </CardContent>
