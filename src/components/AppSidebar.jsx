@@ -27,7 +27,8 @@ function AccountMenu({ user, onOpenSettings, onLogout }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent" aria-label={`계정 메뉴, ${user?.name || ''}`}>
-              <div className="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
+              {/* Outlined, so the one filled green in the sidebar is "기여 기록 남기기". */}
+              <div className="border bg-background text-primary flex aspect-square size-8 items-center justify-center rounded-lg">
                 <BrandMark size={18} />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
