@@ -1,8 +1,9 @@
 // Team management: invite code, members, settings.
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Pencil, UserMinus } from 'lucide-react';
+import { Check, Copy, Crown, Ellipsis, Pencil, UserMinus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { confirmAction, api } from '../lib/api.js';
 import { Avatar, Collapsing, useLingering } from '../components/common.jsx';
@@ -22,13 +23,13 @@ export function Members({team,user,leader,busy,run,notify,refresh,loadTeams,open
   const members=useLingering(team.members,m=>m.userId,team.teamId);
   async function remove(id,self){if(!await confirmAction(self?'팀에서 나갈까요? 기존 기여 기록은 보존됩니다.':'이 팀원을 내보낼까요? 기존 기여 기록은 보존됩니다.',{label:self?'팀 나가기':'내보내기',danger:true}))return;await run(async()=>{await api(`/teams/${team.teamId}/members/${self?'me':id}`,{method:'DELETE'});if(self)await loadTeams();else await refresh()},self?'팀에서 나왔어요.':'팀원 목록을 변경했어요.')}
   return <div className="flex flex-col gap-6">
-    {/* Inviting is this page's one main action, so the copy button is the only green one. */}
+    {/* The sidebar's add button is the green action on every screen, so copying stays outlined. */}
     <Card className="shadow-xs">
       <CardContent className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-1"><h2 className="font-semibold">새로운 팀원을 초대하세요</h2><p className="text-muted-foreground text-sm">초대 코드를 공유하면 같은 팀에서 기록을 모을 수 있어요.</p></div>
         <div className="bg-muted/60 flex w-full items-center justify-between gap-4 rounded-lg border py-1.5 pr-1.5 pl-4 sm:w-auto">
           <span className="font-mono text-lg font-semibold tracking-[0.2em]">{team.inviteCode}</span>
-          <Button onClick={copy} className="min-w-[5.5rem]">{copied?<><Check className="animate-in zoom-in-50 duration-200"/>복사됨</>:<><Copy/>복사</>}</Button>
+          <Button variant="outline" onClick={copy} className="bg-background min-w-[5.5rem]">{copied?<><Check className="animate-in zoom-in-50 duration-200"/>복사됨</>:<><Copy/>복사</>}</Button>
         </div>
       </CardContent>
     </Card>
@@ -47,11 +48,17 @@ export function Members({team,user,leader,busy,run,notify,refresh,loadTeams,open
               <strong className="flex items-center gap-1.5 text-sm font-medium"><span className="truncate">{m.name}</span>{me&&<small className="bg-primary-soft text-primary rounded px-1 py-0.5 text-[11px] leading-none font-medium">나</small>}</strong>
               <span className="text-muted-foreground truncate text-xs">{m.email}</span>
             </div>
-            <Badge variant={m.role==='LEADER'?'secondary':'outline'} className={m.role==='LEADER'?'':'text-muted-foreground'}>{m.role==='LEADER'?'팀장':'팀원'}</Badge>
-            {leader&&!me&&<div className="flex items-center gap-1">
-              <Button variant="ghost" size="sm" disabled={busy} onClick={async()=>{if(await confirmAction(`${m.name} 님에게 팀장을 위임할까요? 내 역할은 일반 팀원으로 바뀝니다.`,{label:'위임하기'}))run(async()=>{await api(`/teams/${team.teamId}/leader`,{method:'PATCH',body:{userId:m.userId}});await refresh();await loadTeams()},'팀장을 위임했어요.')}}>팀장 위임</Button>
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" disabled={busy} aria-label={`${m.name} 내보내기`} title={`${m.name} 내보내기`} onClick={()=>remove(m.userId,false)}><UserMinus/></Button>
-            </div>}
+            {/* Only the leader is marked; everyone else is a member, so a badge there says nothing. */}
+            {m.role==='LEADER'&&<Badge variant="secondary">팀장</Badge>}
+            {/* The leader's actions on a member sit in one quiet menu per row, so the names stay the loudest thing in the list. */}
+            {leader&&!me&&<DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={busy} aria-label={`${m.name} 관리`}><Ellipsis/></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-36">
+                <DropdownMenuItem onSelect={async()=>{if(await confirmAction(`${m.name} 님에게 팀장을 위임할까요? 내 역할은 일반 팀원으로 바뀝니다.`,{label:'위임하기'}))run(async()=>{await api(`/teams/${team.teamId}/leader`,{method:'PATCH',body:{userId:m.userId}});await refresh();await loadTeams()},'팀장을 위임했어요.')}}><Crown/>팀장 위임</DropdownMenuItem>
+                <DropdownMenuSeparator/>
+                <DropdownMenuItem variant="destructive" onSelect={()=>remove(m.userId,false)}><UserMinus/>내보내기</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>}
           </Collapsing>})}
         </ul>
       </CardContent>

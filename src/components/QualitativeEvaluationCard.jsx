@@ -156,7 +156,7 @@ export function QualitativeEvaluationCard({ detail: d, teamId, userId, isTeamMem
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
             기여는 어땠나요
-            <Badge variant="secondary" className="font-normal">익명</Badge>
+            <Badge variant="secondary">익명</Badge>
           </CardTitle>
           {summary.count > 0 && (
             <span className="flex items-center gap-1.5 text-sm tabular-nums" aria-label={`평균 ${formatAverage(summary.average)}점, ${summary.count}명`}>

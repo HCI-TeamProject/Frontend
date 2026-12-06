@@ -15,17 +15,12 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { TYPES, STATES, SIZES, fullDateLabel, timeLabel } from '../lib/constants.js';
-import { Collapsing, Reveal, useFresh, useLingering } from '../components/common.jsx';
+import { TYPES, SIZES, fullDateLabel, timeLabel } from '../lib/constants.js';
+import { Collapsing, Reveal, Status, useFresh, useLingering } from '../components/common.jsx';
 import { QualitativeEvaluationCard } from '../components/QualitativeEvaluationCard.jsx';
 import { RecordHistoryCard } from '../components/RecordHistoryCard.jsx';
 
 const isProcess = type => TYPES[type]?.[2] === 'PROCESS';
-const STATUS_STYLE = {
-  RECORDED: 'text-muted-foreground',
-  NEEDS_REVIEW: 'border-attention-border bg-attention-soft text-attention',
-  RESOLVED: 'text-foreground',
-};
 
 // Stands in a list for "there is nothing here yet".
 const NONE = { evidenceId: 'none', commentId: 'none' };
@@ -151,7 +146,7 @@ function CommentsSection({ d, busy, editable, onComment, onResolve }) {
             {rows.map(({ item: c, leaving }) => c === NONE
               ? <Collapsing as="li" key="none" leaving={leaving} entering={fresh.has(c.commentId)} tint={false} className="mb-4 text-sm text-muted-foreground">아직 보완 의견이 없어요.</Collapsing>
               : (
-              <Collapsing as="li" key={c.commentId} leaving={leaving} entering={fresh.has(c.commentId)} className={`mb-4 grid rounded-md ${c.resolved ? 'opacity-80' : ''}`}>
+              <Collapsing as="li" key={c.commentId} leaving={leaving} entering={fresh.has(c.commentId)} tint={false} className={`mb-4 grid rounded-md ${c.resolved ? 'opacity-80' : ''}`}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Person person={c.author} size="size-6" />
                   <span className="font-medium">{c.author?.name}</span>
@@ -214,7 +209,7 @@ export function RecordDetail({ detail: d, teamId, userId, isTeamMember = true, b
               <TypeIcon className="text-muted-foreground" />
               {TYPES[d.type]?.[0] || '기여'}
             </Badge>
-            <Badge variant="outline" className={STATUS_STYLE[d.status]}>{STATES[d.status]}</Badge>
+            <Status status={d.status} />
             <span className="text-sm text-muted-foreground">{date}</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{d.title}</h1>

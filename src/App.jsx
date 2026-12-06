@@ -68,7 +68,9 @@ export function App(){
   const removable=detail&&(leader||detail.createdBy?.userId===user?.id);
   const prefix=`/teams/${teamId}/contributions`;
   async function changeDetail(path,method,body,message){return await run(async()=>{setDetail(await api(prefix+`/${detail.contributionId}`+path,{method,body}));await refresh()},message)}
-  function navigate(v){clearRecordHash();setView(v);setFilters({q:'',type:'',status:'',person:'',period:'',sort:'DESC'})}
+  // A new screen opens at its top; coming back to 활동 흐름 from a record then
+  // restores its old position (the effect above runs after this).
+  function navigate(v){clearRecordHash();window.scrollTo(0,0);setView(v);setFilters({q:'',type:'',status:'',person:'',period:'',sort:'DESC'})}
   // Records waiting for review or with open comments: the only count the sidebar shows.
   const reviewCount=records.filter(r=>r.status==='NEEDS_REVIEW'||r.openCommentCount>0).length;
   const headings={overview:['대시보드',''],records:['기여 기록',''],timeline:['활동 흐름',''],members:['팀 관리',''],account:['계정 설정','']};
@@ -101,16 +103,19 @@ export function App(){
       <div className="flex flex-1 flex-col p-4 pb-24 sm:p-6 lg:p-8">
         {/* Above the title (sm up): the team, and on a record page the screen it was
             opened from. The page's own name is the title right below, so it is not repeated.
-            Account settings belongs to the person, not a team, so it has none. */}
+            Account settings belongs to the person, not a team, so it shows a plain
+            "내 계정" instead; the line is kept so every title sits at the same height. */}
         {/* Quieter than the title: small, muted, no weight; it only darkens on hover. */}
-        {view!=='account'&&<Breadcrumb className="-ml-1.5 mb-4 hidden min-w-0 sm:block"><BreadcrumbList className="flex-nowrap gap-1 text-[13px] sm:gap-1.5">
-          <BreadcrumbItem className="min-w-0"><TeamSwitcher teams={teams} teamId={teamId} team={team}
-            onSelectTeam={selectTeam} onNewTeam={()=>setModal('team')}/></BreadcrumbItem>
+        <Breadcrumb className="-ml-1.5 mb-4 hidden min-w-0 sm:block"><BreadcrumbList className="flex-nowrap gap-1 text-[13px] sm:gap-1.5">
+          {view==='account'
+            ?<BreadcrumbItem className="px-1.5 py-0.5">내 계정</BreadcrumbItem>
+            :<BreadcrumbItem className="min-w-0"><TeamSwitcher teams={teams} teamId={teamId} team={team}
+              onSelectTeam={selectTeam} onNewTeam={()=>setModal('team')}/></BreadcrumbItem>}
           {view==='record'&&<>
             <BreadcrumbSeparator className="opacity-60 [&>svg]:size-3"/>
             <BreadcrumbItem><BreadcrumbLink asChild><button type="button" className="rounded-md px-1.5 py-0.5 hover:bg-accent" onClick={()=>navigate(backTo[0])}>{backTo[2]}</button></BreadcrumbLink></BreadcrumbItem>
           </>}
-        </BreadcrumbList></Breadcrumb>}
+        </BreadcrumbList></Breadcrumb>
       {/* Keyed by screen, so moving between screens fades the new one in. */}
       <div key={view==='record'?`record-${detail?.contributionId||'loading'}`:view} className="animate-in fade-in-0 slide-in-from-bottom-1 flex flex-1 flex-col gap-6 duration-200">
         {/* Record and account pages draw their own title. */}
