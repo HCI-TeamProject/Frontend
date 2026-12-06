@@ -82,8 +82,28 @@ function pastWeeks(records) {
 const CELL = 16, GAP = 3, LABEL = 20, CARD_X = 48 + 2, MEMBER_MIN = 352, ROW_GAP = 24;
 const gridCardWidth = weeks => CARD_X + LABEL + weeks * (CELL + GAP);
 
+// Three numbers under the grid that say what its pattern means. They also fill
+// the card when it is stretched beside a tall member card. `weeks` is the grid's
+// weeks (oldest first, each Monday to Sunday) and `past` how many of them are
+// not future padding.
+export function summarizeWeeks(weeks, past) {
+  const shown = weeks.slice(0, past);
+  const days = shown.flat().filter(d => !d.future);
+  const activeDays = days.filter(d => d.total > 0).length;
+  // Weeks in a row with at least one record, ending this week; a quiet week in
+  // progress does not break the streak until it is over.
+  const weekTotals = shown.map(w => w.reduce((n, d) => n + d.total, 0));
+  let i = weekTotals.length - 1;
+  if (i >= 0 && weekTotals[i] === 0) i -= 1;
+  let streak = 0;
+  for (; i >= 0 && weekTotals[i] > 0; i -= 1) streak += 1;
+  const byWeekday = WEEKDAYS.map((_, d) => shown.reduce((n, w) => n + (w[d]?.total || 0), 0));
+  const top = Math.max(...byWeekday);
+  return { activeDays, totalDays: days.length, streak, busiest: top > 0 ? WEEKDAYS[byWeekday.indexOf(top)] : '' };
+}
+
 function ContributionGrid({ records, extraWeeks = 0 }) {
-  const { weeks, max, activeDays, past } = useMemo(() => {
+  const { weeks, max, activeDays, past, summary } = useMemo(() => {
     const byDay = {};
     for (const r of records) {
       const day = (byDay[r.workDate] ||= { process: 0, result: 0 });
@@ -102,7 +122,7 @@ function ContributionGrid({ records, extraWeeks = 0 }) {
       });
     });
     const max = Math.max(1, ...weeks.flat().map(d => d.total));
-    return { weeks, max, activeDays: Object.keys(byDay).length, past };
+    return { weeks, max, activeDays: Object.keys(byDay).length, past, summary: summarizeWeeks(weeks, past) };
   }, [records, extraWeeks]);
 
   return (
@@ -147,11 +167,17 @@ function ContributionGrid({ records, extraWeeks = 0 }) {
             ))}
           </div>
         </TooltipProvider>
-        {/* Pinned to the bottom so a card stretched to the member card's height
-            keeps its legend near the edge rather than floating mid-card. */}
-        <div className="mt-auto flex items-center gap-1 pt-3 text-[11px] text-muted-foreground" aria-hidden="true">
+        <div className="flex items-center gap-1 pt-3 text-[11px] text-muted-foreground" aria-hidden="true">
           적음{LEVELS.map(c => <span key={c} className={`size-3.5 rounded-[3px] ${c}`} />)}많음
         </div>
+        {/* Pinned to the bottom, so a card stretched to the member card's height
+            ends in numbers rather than in empty space; the spacer keeps a gap when it is not. */}
+        <div className="min-h-5 flex-1" />
+        <dl className="grid grid-cols-3 gap-3 border-t pt-4 [&_dd]:mt-1 [&_dd]:text-base [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
+          <div><dt>기록한 날</dt><dd>{summary.activeDays}<span className="ml-0.5 text-xs font-normal text-muted-foreground">/ {summary.totalDays}일</span></dd></div>
+          <div><dt>연속 기록</dt><dd>{summary.streak}주</dd></div>
+          <div><dt>활발한 요일</dt><dd>{summary.busiest ? `${summary.busiest}요일` : '—'}</dd></div>
+        </dl>
       </CardContent>
     </Card>
   );
