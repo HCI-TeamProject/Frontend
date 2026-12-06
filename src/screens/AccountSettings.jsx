@@ -331,14 +331,18 @@ function WithdrawSection({ teams, notify, onWithdrawn, onOpenTeam }) {
       {!details ? <p className="text-sm text-muted-foreground">팀 정보를 확인하고 있어요…</p> : (
         <>
           {blockers.length > 0 && (
-            <div className="grid gap-1 text-sm">
-              <p className="text-muted-foreground">팀원이 있는 팀의 팀장은 팀장을 넘긴 뒤 탈퇴할 수 있어요.</p>
-              {blockers.map(t => (
-                <button key={t.teamId} type="button" onClick={() => onOpenTeam(String(t.teamId))}
-                  className="flex w-fit min-w-0 items-center gap-1 font-medium underline-offset-4 hover:underline">
-                  <span className="truncate">{t.name}</span> 팀 관리로<ArrowRight className="size-3.5 shrink-0" />
-                </button>
-              ))}
+            // Each team I still lead is a row like an evidence file on a record: the
+            // team on the left, the way to hand it over on the right.
+            <div className="grid gap-2">
+              <p className="text-sm text-muted-foreground">아래 팀의 팀장이에요. 다른 팀원에게 팀장을 넘긴 뒤 탈퇴할 수 있어요.</p>
+              <ul className="grid gap-2">
+                {blockers.map(t => (
+                  <li key={t.teamId} className="flex min-w-0 items-center gap-3 rounded-md border py-1.5 pr-1.5 pl-3 text-sm">
+                    <span className="min-w-0 flex-1 truncate font-medium">{t.name}<span className="ml-1.5 font-normal text-muted-foreground">팀원 {t.members.length}명</span></span>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => onOpenTeam(String(t.teamId))}>팀장 넘기기<ArrowRight /></Button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {solo.length > 0 && <p className="text-sm text-muted-foreground">혼자인 팀 {solo.length}개({solo.map(t => t.name).join(', ')})는 기록과 함께 삭제돼요.</p>}
